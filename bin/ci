@@ -1,0 +1,21 @@
+#!/bin/sh
+# Every check a pull request must pass: lint, formatting, types, unit tests, and, when the
+# Herdr app is installed, a load of the mod and the speed check inside Herdr (GitHub's CI
+# can't run those two).
+set -eu
+cd "$(dirname "$0")/.."
+[ -d node_modules ] || { echo "Run npm ci first." >&2; exit 1; }
+npm run --silent lint
+npm run --silent format:check
+npm run --silent typecheck
+npm test --silent
+if command -v herdr-app >/dev/null 2>&1; then
+  home=$(mktemp -d)
+  trap 'rm -rf "$home"' EXIT
+  mkdir -p "$home/mods"
+  cp -R mods/herdr-tmux "$home/mods/herdr-tmux"
+  HERDR_APP_HOME="$home" herdr-app check "$home/mods/herdr-tmux"
+  bin/bench-herdr
+else
+  echo "herdr-app not found: skipped loading the mod in Herdr." >&2
+fi
