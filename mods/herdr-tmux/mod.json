@@ -1,0 +1,12 @@
+{
+  "place": "right",
+  "size": 280,
+  "title": "tmux",
+  "palette": [
+    {
+      "title": "New tmux session here",
+      "command": "herdr-tmux.new-session",
+      "words": "tmux session terminal shell"
+    }
+  ]
+}
