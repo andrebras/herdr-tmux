@@ -1,0 +1,73 @@
+# herdr-tmux
+
+A block that lists the local tmux server's sessions and the coding agents running outside Herdr's own agents list: in tmux panes, in Herdr panes whose agent doesn't report its status, or in other terminal apps. A click on a session shows it in a tmux client inside Herdr, or opens a tab that attaches to it; a click on an agent goes to its pane. It never closes or kills anything. macOS and Linux only.
+
+![herdr-tmux](preview.png)
+
+## What you see
+
+- **The block:** fills its layout slot, background `chrome`, text 13px. Docked on its own it is 280px wide on the right of the window; it also fits in the sidebar's `sidebar-lists` column.
+- **Header** (31px high, 16px left and 10px right padding, 11.5px, `dim`): "tmux" on the left. On the right, once tmux is found, a 26px square button with a 14px terminal icon (`mods/herdr-tmux/terminal.svg`), radius 6, `hover` background and `foreground` icon on hover. Its tooltip is "New tmux session here", or "New tmux session on this computer" while the shown space is on another machine.
+- **The list** below scrolls (8px side padding, 14px at the bottom). Two sections, 8px apart:
+  - **Sessions heading** (27px, 8px padding, 11px, `dim`, `foreground` on hover): an 11px chevron (down when open, right when folded), "Sessions", then the host space as "in Work", which has the tooltip "The space tmux opens in. Click to show it." and turns `foreground` on hover.
+  - **Session rows** (30px, radius 7, 23px left and 8px right padding, 9px gap): a 14px terminal icon in `ansi6`, then the session name in `foreground`, cut with an ellipsis. The selected session is filled `selected`; others fill `hover` on hover. Tooltip "Open <name> in tmux".
+  - **Detected agents heading:** as above, "Detected agents" followed by two spaces and the count when there are any.
+  - **Group names** (11px, `dim`, 23px left padding, 4px above): the tmux session's name, the Herdr space's name, or "This computer".
+  - **Agent rows** (30px, radius 7, 23px left and 8px right padding, 8px gap): the program's 16px icon (`svg` tinted `foreground` for a one-colour glyph, else `image`), the title (fills the row, `muted`, `foreground` when selected, ellipsis), and on the right in 11px `dim` the tmux position (`1.0`: window index and pane index) or, for another terminal app, its terminal device (`ttys004`). Selected: `selected` fill. Tooltip: program name · group · title (when it isn't the program name) · position or device · "Status unavailable".
+- **Notes** (12px, `dim`, 12px by 4px padding): "No tmux sessions. The terminal button above starts one." / "No agents running outside Herdr's own list." / "tmux isn't installed, so there are no sessions to list. Agents in other terminals still show." (in place of the Sessions section) / on Windows, the only content: "herdr-tmux works on macOS and Linux. It needs tmux and ps, which Windows doesn't have."
+- **Details dialog** (an overlay of this same mod, kind `dialog`, 380 by 220, background `popover`, 16px padding, 9px gaps): the agent's name (15px semibold), "<group> · PID <pid> · <tty>" (12px `muted`), a help line (12px `dim`): "Bring the app that runs it to the front:" on macOS, "It runs in a terminal outside Herdr." elsewhere, replaced by progress or error text. At the bottom, buttons (9px by 6px padding, radius 6, `raised`, `hover` on hover): on macOS "Open in Terminal" and "Open in iTerm2", then "Close".
+
+## How it behaves
+
+- **Agent status:** detected agents have none (they don't report to Herdr); the tooltip says "Status unavailable". Agents that report a status are in Herdr's own agents list and are left out here.
+- **Polling:** a 250ms timer starts a poll when 1.5s have passed, only while `window()?.visible` and the platform is `macos` or `linux`. A poll runs one tmux call, then `ps` when due. It redraws only when the tmux binary, the missing flag, the sessions or the detected agents changed.
+- **Session click:** opens it (below). A click while another open runs waits for it; the terminal button while one runs does nothing.
+- **Opening a session:** if the last poll knows the session, use it; otherwise poll again (and fail with "That tmux session has ended." if it's gone). Find tmux clients that are a Herdr terminal's foreground program (or the terminal itself) on this computer. Pick: the one in focus; else in the shown space, the last used first; else the last used; else one this mod started; else any. Its space becomes the host. With a client: `pane.focus` its pane at once, then one tmux call with `select-window`, `select-pane` (for an agent) and `switch-client -E -c <client> -t <session>` when needed. Without one: `select-window`/`select-pane` first for an agent, then `tab.new {name: "tmux", folder: home, argv, space: host, focus: true}`, or `space.new {name: "tmux", folder: home, argv, tab: "tmux", machine: ""}` with no host. `argv` is `/bin/sh -c 'unset TMUX; exec "$@"' herdr-tmux-client <tmux> -S <socket> attach-session -E -t <id>`. Then poll again. Errors become a `notify` with title "tmux" and level `error`.
+- **New session:** folder: the shown space is on another machine → home; else the focused tmux pane's `#{pane_current_path}` when tmux is in focus, else the focused terminal's `cwd`, else the space's folder, else home. Name: the folder's last part with anything but letters, digits, `_` and `-` turned into `-`, else "shell"; `-2`, `-3`… when taken. `#` in the folder is doubled. Then it opens like a click.
+- **Host:** the local space whose tab holds the picked client, else the remembered one while it exists. Kept in `localStorage` as `host`. A space named "tmux" is never the host by its name.
+- **Selected session:** the session of the client whose Herdr terminal is focused (`focused().shown ?? focused().terminal`).
+- **Selected agent:** from the tmux client in the focused terminal (directly, or the only client below that terminal's processes): the agent in its pane; else the only one in its window; else the only one in its session. Without tmux in focus: the agent whose Herdr pane is focused. After a click on a tmux or pane agent, that row is selected at once and stays so for up to 3s until focus agrees, and the next poll comes within 300ms.
+- **Agent click:** tmux → open its session at its window and pane; a Herdr pane → `pane.focus`; else open the details dialog.
+- **Reveal (macOS):** `/bin/ps -p <pid> -o tty=` must still give the same device, else "The agent has exited or moved to another terminal.". Then `osascript` with the fixed script and the device as its argument, 30s limit. "revealed" closes the dialog; another answer says "No matching tab in that app."; a failure says "macOS could not switch to that app. Allow Herdr under Automation in System Settings.".
+- **Folding:** a heading click folds or unfolds its section; kept in `localStorage` as `folded`.
+- **Palette:** "New tmux session here" sends `herdr-tmux.new-session`, handled by a `nextCommand()` loop.
+- **Never:** closes, kills or detaches a session, a client or a process, and never shows or keeps a command line's arguments.
+
+## Built from
+
+- **Mod:** `mods/herdr-tmux/` with `mod.json`: `place: "right"`, `size: 280`, `title: "tmux"`, a palette entry "New tmux session here" (`herdr-tmux.new-session`, words `tmux session terminal shell`). No layout and no keys.
+- **Files:** `main.js` (the view and what talks to Herdr) and modules that import nothing from Herdr: `tmux.js` (session and client parsing, picking a client and the host, the tmux commands), `discovery.js` (`ps` and tmux pane parsing, agent recognition, selection), `poll.js` (the `Poller`: one tmux call, when to run `ps`, retries), `open.js` (`openSession`: the whole open and new-session flow, with Herdr's functions passed in), `rows.js` (row text, groups, the click hold) and `external.js` (the macOS reveal script). `details.js` draws the details dialog. Icons: `terminal.svg`, `chevron-down.svg` and `chevron-right.svg`.
+- **Herdr functions:** `agents`, `checking`, `closeOverlay`, `exec`, `focused`, `home`, `knownAgents`, `nextCommand`, `notify`, `openOverlay`, `panes`, `props`, `run`, `shared` (`new-menu.agents`, the New menu's last agent list, for names before `knownAgents` answers), `spaces`, `terminals`, `theme`, `window`.
+- **Commands:** `pane.focus {pane}`, `tab.new`, `space.new`, `space.select {id}`.
+- **Programs:** `/bin/sh -c "command -v tmux"` (2s); tmux, 2s each: `-u -L default list-sessions -F "session\t#{session_id}\t#{pid}\t#{socket_path}\t#{session_name}" ; list-clients -F "client\t#{client_pid}\t#{session_id}\t#{client_name}" ; list-panes -a -F "<12 fields>" ; list-clients -F "client\t#{client_pid}\t#{pid}\t#{session_id}\t#{pane_id}\t#{window_id}"`, the open commands above, `new-session -d -P -F <session format> -c <folder> -s <name>` (4s) and `display-message -p -t <id> "#{pane_current_path}"`; `ps -xww -o pid= -o ppid= -o tty= -o args=` (2.5s); on macOS `/bin/ps` and `/usr/bin/osascript`.
+- **Agents recognised:** `claude`, `claude-code`, `codex` (and its platform builds), `opencode`, `gemini`, `gemini-cli`, `aider`, `amp`, `cursor-agent`, `copilot`, `pi`, by the program's file name, or the script or `-m` module of `node`, `bun`, `deno` or `python`. A `.js`, `.cjs` or `.mjs` ending is dropped.
+
+## Watch out
+
+- Herdr's own layouts are read-only and get no docked mods: the block appears only on a personal layout. Herdr docks a mod the first time it scans its folder on such a layout; a mod copied while a shipped layout showed docks at the next scan (any save in the mod's folder).
+- Only processes with a terminal are kept from `ps`. In Herdr's engine, making an object for each of 2,000 processes takes longer than a frame, and no agent, shell or tmux client lacks a terminal.
+- tmux's answer is compared with the last one, and parsed only when it changed.
+- The pane format's fields are tab-separated and the session name is in the middle: split on tabs, never spaces. Session names may contain tabs: in the session lines the name is the rest of the line.
+- Strip control characters from session names and titles before showing them.
+- A tmux client in a Herdr terminal may be a child of the terminal's shell (`exec`-less wrappers): accept it only when it is the one client below that terminal.
+- An agent's helper processes run the same program: skip a process whose ancestor has the same agent name.
+- Leave out agents in a Herdr terminal that reports a status (`terminals()[].status`, or listed in `agents()`), unless the terminal runs a different agent.
+- The attaching tab unsets `TMUX`, since Herdr's core may have been started from inside tmux, and tmux refuses to nest.
+- `tab.new`/`space.new` run their argv without a shell: give tmux's full path (from `command -v`).
+- The overlay opens this mod by its literal folder name: keep `MOD` in `main.js` in step with the folder.
+- Herdr's agent navigation (`agent.next`/`prev`/`select`) can't include detected agents without a hook in Herdr. Don't call `setAgentOrder`: Herdr's agents list owns that order.
+- `window()` is null during `herdr-app check`, and `checking()` is true: start no polling then.
+
+## Done when
+
+- `herdr-app check mods/herdr-tmux` passes.
+- On a personal layout the block appears on the right; on Windows it shows only its note.
+- With three tmux sessions on the default server, all three are listed; killing the server empties the list within 2 seconds.
+- Clicking a session with no client in Herdr opens a "tmux" space attached to it; the heading then says "in tmux", and that session is selected.
+- Clicking another session switches that same client, and the selection follows.
+- Closing the tmux tab and clicking a session opens a new tab in the same space.
+- The terminal button starts a session named after the focused folder and shows it.
+- `claude` running in a tmux pane titled "Fix checkout totals" shows under its session with that title and its position; clicking it shows that pane.
+- `codex` running in Terminal on macOS shows under "This computer" with its device; its dialog's "Open in Terminal" brings that tab forward.
+- An agent that reports its status to Herdr does not show here.
+- Without tmux installed, the tmux note shows and agents in other terminals still list.

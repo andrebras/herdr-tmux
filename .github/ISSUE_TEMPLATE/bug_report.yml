@@ -1,0 +1,73 @@
+name: Bug report
+description: Something in herdr-tmux does not work as it should.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for reporting a bug. Please search the existing issues first.
+        For a security problem, do not use this form: follow SECURITY.md instead.
+        Use invented session and project names (such as `acme-web`) in what you paste.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What went wrong, in plain words.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+      description: What should have happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: The steps that make the bug happen, one per line.
+      placeholder: |
+        1. Start a tmux session called acme-web.
+        2. Click it in the tmux block.
+        3. See what happens.
+    validations:
+      required: true
+  - type: input
+    id: herdr-tmux-version
+    attributes:
+      label: herdr-tmux version
+      description: The release (such as 0.1.0) or the commit you installed from, if you know it.
+  - type: input
+    id: herdr-version
+    attributes:
+      label: Herdr version
+      description: The output of `herdr-app --version`.
+    validations:
+      required: true
+  - type: input
+    id: tmux-version
+    attributes:
+      label: tmux version
+      description: The output of `tmux -V`, or "not installed".
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      options:
+        - macOS
+        - Linux
+        - Windows
+    validations:
+      required: true
+  - type: textarea
+    id: check
+    attributes:
+      label: Output of herdr-app check
+      description: The output of `herdr-app check ~/.config/herdr-app/mods/herdr-tmux`.
+      render: text
+  - type: textarea
+    id: more
+    attributes:
+      label: Anything else
+      description: Screenshots or other details that help. Use invented names in screenshots, and never paste a process list with its command lines.
