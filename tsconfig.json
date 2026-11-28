@@ -1,0 +1,21 @@
+{
+  "// why": "Type-checks the modules that know nothing about Herdr, so it runs everywhere, GitHub's CI included. main.js needs the type files Herdr writes into its own folder, so tsconfig.herdr.json checks it where Herdr is installed (bin/typecheck-herdr).",
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ES2022",
+    "moduleResolution": "bundler",
+    "lib": ["ES2022"],
+    "allowJs": true,
+    "checkJs": true,
+    "strict": true,
+    "noEmit": true
+  },
+  "files": [
+    "mods/herdr-tmux/tmux.js",
+    "mods/herdr-tmux/discovery.js",
+    "mods/herdr-tmux/external.js",
+    "mods/herdr-tmux/poll.js",
+    "mods/herdr-tmux/open.js",
+    "mods/herdr-tmux/rows.js"
+  ]
+}
