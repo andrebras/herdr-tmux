@@ -1,0 +1,46 @@
+// macOS only: bring the Terminal or iTerm2 tab an agent runs in to the front, through
+// `osascript`. The script is fixed; the only thing passed in is the terminal device, as an
+// argument (never pasted into the script), and only after it is checked to be one.
+
+/** @type {Record<string, string>} */
+const TERMINAL_SCRIPTS = {
+  terminal:
+    'if application id "com.apple.Terminal" is not running then return "unavailable"\n' +
+    'tell application id "com.apple.Terminal"\n' +
+    "repeat with w in windows\nrepeat with t in tabs of w\n" +
+    'if tty of t is targetTTY then\nset selected tab of w to t\nset index of w to 1\nactivate\nreturn "revealed"\nend if\n' +
+    "end repeat\nend repeat\nend tell",
+  iterm:
+    'if application id "com.googlecode.iterm2" is not running then return "unavailable"\n' +
+    'tell application id "com.googlecode.iterm2"\n' +
+    "repeat with w in windows\nrepeat with t in tabs of w\nrepeat with s in sessions of t\n" +
+    'if tty of s is targetTTY then\nselect w\nselect t\nselect s\nreturn "revealed"\nend if\n' +
+    "end repeat\nend repeat\nend repeat\nend tell",
+};
+
+/**
+ * A macOS terminal device path from what `ps` shows ("s003", "ttys003" or "/dev/ttys003"),
+ * or null when it isn't one.
+ * @param {string | null | undefined} tty
+ * @returns {string | null}
+ */
+export function macTerminalDevice(tty) {
+  const name = tty?.replace(/^\/dev\//, "") ?? "";
+  if (/^ttys[0-9a-z]+$/.test(name)) return "/dev/" + name;
+  if (/^s\d+$/.test(name)) return "/dev/tty" + name;
+  return null;
+}
+
+/**
+ * `osascript`'s arguments to bring the tab on `tty` to the front in `app` ("terminal" or
+ * "iterm"), or null. The script prints "revealed", "unavailable" or "missing".
+ * @param {string} app
+ * @param {string | null | undefined} tty
+ * @returns {string[] | null}
+ */
+export function revealTerminalArgs(app, tty) {
+  const device = macTerminalDevice(tty);
+  const script = Object.hasOwn(TERMINAL_SCRIPTS, app) ? TERMINAL_SCRIPTS[app] : null;
+  if (!device || !script) return null;
+  return ["-e", "on run argv\nset targetTTY to item 1 of argv\n" + script + '\nreturn "missing"\nend run', device];
+}
