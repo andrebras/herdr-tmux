@@ -47,5 +47,7 @@ jobs:
         with:
           node-version-file: .tool-versions
           cache: npm
+      # GitHub's macOS image has no tmux; the test with a real tmux server needs it.
+      - run: brew install tmux
       - run: npm ci
       - run: npm test
