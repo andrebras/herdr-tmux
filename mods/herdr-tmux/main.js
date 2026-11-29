@@ -49,6 +49,7 @@ import { groups, sessionsNote } from "./rows.js";
 /** @typedef {import("gpui-kit").Color} Color */
 /** @typedef {ReturnType<typeof palette>} Palette */
 /** @typedef {import("./controller.js").Ui} Ui */
+/** @typedef {import("gpui-kit").Element} Element */
 
 /**
  * A list of strings kept in this mod's storage; empty when missing or unreadable.
@@ -125,6 +126,8 @@ export default class HerdrTmux extends View {
   /** @type {Map<string, Program>} Herdr's program table, for agent names and icons */
   catalog;
   catalogLoaded = false;
+  /** @type {import("gpui-kit").Task | null} asks for the program table again until it loads */
+  catalogRetry = null;
   catalogLoading = false;
 
   /**
@@ -155,9 +158,9 @@ export default class HerdrTmux extends View {
     const tick = (/** @type {Context | AsyncContext} */ cx) => this.controller.tick(ui(cx), polls(window()));
     tick(cx);
     cx.timer.every(250, tick);
-    this.loadCatalog(cx);
     // A failed check is not kept, so ask again until one answers.
-    cx.timer.every(30000, (cx) => this.loadCatalog(cx));
+    this.catalogRetry = cx.timer.every(30000, (cx) => this.loadCatalog(cx));
+    this.loadCatalog(cx);
     cx.spawn(async (cx) => {
       for (;;) {
         const command = await nextCommand();
@@ -174,6 +177,7 @@ export default class HerdrTmux extends View {
       try {
         this.catalog = new Map((await knownAgents()).map((p) => [p.key, p]));
         this.catalogLoaded = true;
+        this.catalogRetry?.cancel();
         cx.notify();
       } catch {
         // Tried again on the next 30 s tick.
@@ -227,7 +231,7 @@ export default class HerdrTmux extends View {
    * @param {Palette} t
    * @param {string} id
    * @param {string} label
-   * @param {unknown} [extra]
+   * @param {Element | null} [extra]
    */
   heading(t, id, label, extra) {
     const open = !this.folded.has(id);
@@ -250,7 +254,7 @@ export default class HerdrTmux extends View {
           .flex_none(),
       )
       .child(div().flex_none().child(label))
-      .when(Boolean(extra), (el) => el.child(/** @type {any} */ (extra)));
+      .map((el) => (extra ? el.child(extra) : el));
   }
 
   /**
@@ -265,7 +269,7 @@ export default class HerdrTmux extends View {
   /**
    * @param {Palette} t
    * @param {string | undefined} selected the session a focused client shows
-   * @param {import("./tmux.js").Space | undefined} host
+   * @param {import("./controller.js").Space | undefined} host
    */
   sessionRows(t, selected, host) {
     const hostName = host
@@ -280,7 +284,7 @@ export default class HerdrTmux extends View {
             cx.stop_propagation();
             run("space.select", { id: host.id });
           })
-          .child(`in ${/** @type {any} */ (host).name}`)
+          .child(`in ${host.name}`)
       : null;
     const rows = [this.heading(t, "sessions", "Sessions", hostName)];
     if (this.folded.has("sessions")) return rows;
@@ -326,7 +330,7 @@ export default class HerdrTmux extends View {
         const pic = p.icon
           ? (p.tint ? svg(p.icon).text_color(t.foreground) : image(p.icon)).size(16).flex_none()
           : null;
-        const tip = [p.name, row.groupName, row.title !== p.name ? row.title : null, row.detail, "Status unavailable"]
+        const tip = [p.name, row.groupName, row.title !== p.name ? row.title : null, row.detail]
           .filter(Boolean)
           .join(" · ");
         rows.push(
@@ -344,7 +348,7 @@ export default class HerdrTmux extends View {
             .when(row.focused, (el) => el.bg(t.selected))
             .when(!row.focused, (el) => el.hover((s) => s.bg(t.hover)))
             .on_click((_e, cx) => this.activate(row, cx))
-            .when(Boolean(pic), (el) => el.child(/** @type {any} */ (pic)))
+            .map((el) => (pic ? el.child(pic) : el))
             .child(
               div()
                 .flex_1()
@@ -400,7 +404,7 @@ export default class HerdrTmux extends View {
         ),
       );
 
-    /** @type {any[]} */
+    /** @type {Element[]} */
     let body;
     if (unsupported) {
       body = [this.note(t, "herdr-tmux works on macOS and Linux. It needs tmux and ps, which Windows doesn't have.")];

@@ -24,7 +24,14 @@ const settle = () => new Promise((resolve) => setImmediate(resolve));
 // A made-up Herdr, tmux and view. Each poll and each open waits until the test lets it go
 // (`polls`, `opens`); `opened` records the requests that ran, `notes` the error notices and
 // `draws` the redraws.
-function world({ sessions = [acme, billing], processes = new Map(), focus = null, terminals = [], panes = [] } = {}) {
+function world({
+  sessions = [acme, billing],
+  processes = new Map(),
+  focus = null,
+  terminals = [],
+  panes = [],
+  spaces = [],
+} = {}) {
   let clock = 1000;
   const polls = [];
   const opens = [];
@@ -52,7 +59,7 @@ function world({ sessions = [acme, billing], processes = new Map(), focus = null
     terminals: () => terminals,
     panes: () => panes,
     focused: () => focus,
-    spaces: () => [],
+    spaces: () => spaces,
     agents: () => [],
     home: () => "/home/ada",
     run: () => {},
@@ -214,4 +221,13 @@ test("a clicked row is let go once focus confirms it", async () => {
   w.controller.tick(w.ui, false);
   assert.equal(w.controller.pending, null);
   assert.equal(w.controller.show(new Map()).rows[0].focused, true);
+});
+
+test("the host is shown with its space's name while there are sessions", () => {
+  const work = { id: "space-1", name: "Work", machine: null, active: true, tabs: [{ id: "tab-1" }] };
+  const w = world({ spaces: [work] });
+  w.controller.remember("space-1");
+  assert.equal(w.controller.show(new Map()).host?.name, "Work");
+  w.poller.sessions = [];
+  assert.equal(w.controller.show(new Map()).host, undefined);
 });
