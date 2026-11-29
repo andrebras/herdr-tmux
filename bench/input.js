@@ -1,6 +1,7 @@
 // What one poll reads on a busy computer: `ps` with 2,000 processes, and tmux with 20
-// sessions of 4 panes each, 30 of them running an agent. Made up. Shared by
-// tests/speed.test.mjs and bin/bench-herdr.
+// sessions of 4 panes each, 30 of them running an agent, in one answer with the session list
+// and both client lists, as a real poll gets it. Made up. Shared by tests/speed.test.mjs and
+// bin/bench-herdr.
 
 export function benchInput() {
   const agents = ["claude", "codex", "node /opt/lib/gemini.js", "aider"];
@@ -37,5 +38,10 @@ export function benchInput() {
     }
   }
   panes.push("client\t55\t900\t$3\t%17\t@3");
+  // The session list and its client, in the format tmux.js reads (INSPECT_ARGS).
+  for (let session = 0; session < 20; session++) {
+    panes.push(`session\t$${session}\t900\t/private/tmp/tmux-501/default\tsession-${session}`);
+  }
+  panes.push("client\t55\t$3\t/dev/ttys055");
   return { ps: ps.join("\n"), tmux: panes.join("\n") };
 }
