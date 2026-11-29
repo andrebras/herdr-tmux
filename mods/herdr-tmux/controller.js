@@ -46,8 +46,6 @@ export class Controller {
     this.env = env;
     this.poller = env.poller;
     this.now = env.now ?? Date.now;
-    /** The space tmux opens in, kept across restarts. @type {string | null} */
-    this.host = env.storage.getItem("host");
     /** The Herdr terminal of the tmux client used last. @type {string | null} */
     this.lastClient = null;
     /** A clicked row, selected until focus follows. @type {{ key: string, until: number } | null} */
@@ -251,10 +249,18 @@ export class Controller {
     return resolveHost(spaces, pickClient(clients, current, spaces, this.lastClient), this.host);
   }
 
+  /**
+   * The space tmux opens in, kept across restarts. Read from storage each time, since another
+   * copy of the mod (the block or the popup) may have changed it.
+   * @returns {string | null}
+   */
+  get host() {
+    return this.env.storage.getItem("host");
+  }
+
   /** @param {string | null | undefined} host */
   remember(host) {
     if (!host || host === this.host) return;
-    this.host = host;
     this.env.storage.setItem("host", host);
   }
 }

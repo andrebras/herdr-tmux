@@ -202,6 +202,13 @@ test("an open that started a tab waits for its client before the next click open
   assert.deepEqual(w.opened.at(-1), { session: billing });
 });
 
+test("the host is read from storage each time, so a change by another copy shows", async () => {
+  const w = world();
+  assert.equal(w.controller.host, null);
+  w.stored.set("host", "space-7");
+  assert.equal(w.controller.host, "space-7");
+});
+
 test("a poll redraws only when what the list shows changed", async () => {
   const w = world();
   const poll = async () => {
