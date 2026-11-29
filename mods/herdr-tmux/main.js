@@ -326,7 +326,7 @@ export default class HerdrTmux extends View {
         const pic = p.icon
           ? (p.tint ? svg(p.icon).text_color(t.foreground) : image(p.icon)).size(16).flex_none()
           : null;
-        const tip = [p.name, row.groupName, row.title !== p.name ? row.title : null, row.detail, "Status unavailable"]
+        const tip = [p.name, row.groupName, row.title !== p.name ? row.title : null, row.detail]
           .filter(Boolean)
           .join(" · ");
         rows.push(
