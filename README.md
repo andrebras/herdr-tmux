@@ -7,8 +7,6 @@ Your tmux sessions, and the coding agents running in tmux or other terminals, in
 
 ![A Herdr window with the herdr-tmux list docked on the right, showing three tmux sessions (acme-web, billing-api, notes) and two detected agents (Fix checkout totals, Add invoice export). The tmux pane switches to billing-api and its row turns selected; tmux then jumps to the Fix checkout totals agent's session, window and pane, and that agent's row turns selected; finally the terminal button's action starts a session named acme-web-2 after the current folder, which appears in the list and opens.](demo.gif)
 
-![The herdr-tmux list: a Sessions section with three tmux sessions, acme-web selected; below, Detected agents grouped by session, each with its program's icon, its pane title (Fix checkout totals, Add invoice export) and its window and pane position.](preview.png)
-
 ## Why herdr-tmux
 
 - **tmux, one click away.** Your tmux sessions are listed in Herdr. A click shows the session in the tmux pane you already have open, or opens a new tab attached to it.
@@ -59,6 +57,8 @@ To put it in the sidebar under Agents instead, edit `~/.config/herdr-app/layouts
 ```
 
 ## Using it
+
+![The herdr-tmux list: a Sessions section with three tmux sessions, acme-web selected; below, Detected agents grouped by session, each with its program's icon, its pane title (Fix checkout totals, Add invoice export) and its window and pane position.](preview.png)
 
 | Do this                                       | And it                                                                                     |
 | --------------------------------------------- | ------------------------------------------------------------------------------------------ |
