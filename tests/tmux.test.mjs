@@ -22,7 +22,7 @@ test("reads sessions and clients from tmux's answer and skips other lines", () =
     "session\tbad\t900\t/s\tx",
     "client\t55\t$1\t/dev/ttys004",
     "client\t56\t900\t$1\t%4\t@3",
-    "900\t$1\t@3\t%4\t61\t0\tacme-web",
+    "900\t$1\t@3\t%4\t61\t0\tbuild-box.example\tbuild-box\tacme-web",
   ].join("\n");
   assert.deepEqual(parseSnapshot(out), {
     sessions: [
