@@ -27,7 +27,7 @@ test("reads sessions and clients from tmux's answer and skips other lines", () =
   assert.deepEqual(parseSnapshot(out), {
     sessions: [
       { id: "$1", server: "900", socket: SOCKET, name: "acme-web" },
-      { id: "$2", server: "900", socket: SOCKET, name: "name\twith a tab" },
+      { id: "$2", server: "900", socket: SOCKET, name: "namewith a tab" },
     ],
     clients: [{ pid: 55, session: "$1", name: "/dev/ttys004" }],
   });

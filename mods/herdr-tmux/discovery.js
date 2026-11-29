@@ -44,9 +44,10 @@ export const TMUX_PANE_ARGS = [
  *   terminal: string | undefined, tty: string }} Detected
  */
 
-// Control characters, which a crafted session or pane title could use to draw on the screen.
+/** Control characters, which a crafted session name or pane title could use to draw on the
+ *  screen. */
 // eslint-disable-next-line no-control-regex -- matching them is the point
-const CONTROL = /[\x00-\x1f\x7f]/g;
+export const CONTROL = /[\x00-\x1f\x7f]/g;
 
 // Executable names of agents, as their key in Herdr's program table (`knownAgents()`).
 const KEYS = new Map([
