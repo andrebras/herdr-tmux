@@ -2,6 +2,8 @@ node_modules/
 .DS_Store
 # Written by Herdr next to a mod while it runs; never commit them.
 *.d.ts
+# Except the pinned copies of official Herdr releases' type files (bin/update-herdr-types).
+!types/herdr-*/*.d.ts
 jsconfig.json
 # Herdr's type files, copied here by bin/typecheck-herdr.
 .herdr-types/
