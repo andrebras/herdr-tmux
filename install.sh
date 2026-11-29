@@ -6,7 +6,7 @@
 #
 # It changes only three things, and asks before changing anything you already have: the
 # mods/herdr-tmux folder in Herdr's folder, the layout on screen (a panel named "tmux") and one
-# key in keys.json. Running it again leaves what is already done alone.
+# key in keys.json, only if you want it. Running it again leaves what is already done alone.
 set -eu
 
 # The release this script installs when it is piped from GitHub. Change it with each release.
@@ -272,27 +272,29 @@ install_mod() {
   if [ "$mod_action" = replace ]; then note "Replaced herdr-tmux in $dest."; else note "Installed herdr-tmux in $dest."; fi
 }
 
+# The key is optional: the palette and the panel's collapse button hide and show it too. Any
+# edit makes keys.json the person's own, and Herdr then stops adding its new default keys to it.
 setup_key() {
   file=$home/keys.json
+  by_hand="To add it by hand, put \"$key\": \"layout.toggle:tmux\" in the \"global\" part of $file."
   if [ ! -f "$file" ]; then
-    note "Found no keys.json, so no key was added."
+    note "Found no keys.json, so no key was added. $by_hand"
     return 0
   fi
   json key "$file" "$key" >"$tmp/key"
   state=$(sed -n 1p "$tmp/key")
   current=$(sed -n 2p "$tmp/key")
   over=$(sed -n 3p "$tmp/key")
-  case $state in
-    ok) key_ok=yes ;;
-    free) json_fix key-fix "$file" "$key" && key_ok=yes && note "$key_name now hides and shows the panel." ;;
-    *)
-      if ask "$key_name already runs \"$current\". Make it hide and show the tmux panel instead? [y/N]" n; then
-        json_fix key-fix "$file" "$key" && key_ok=yes && note "$key_name now hides and shows the panel, in place of \"$current\"."
-      else
-        note "Left $key_name as it was."
-      fi
-      ;;
-  esac
+  cost="This edits your keys.json, and Herdr stops adding its new default shortcuts to an edited keys.json."
+  if [ "$state" = ok ]; then
+    key_ok=yes
+  elif [ "$state" = free ] && ask "Add $key_name to hide and show the panel? $cost [y/N]" n; then
+    json_fix key-fix "$file" "$key" && key_ok=yes && note "$key_name now hides and shows the panel."
+  elif [ "$state" = taken ] && ask "$key_name already runs \"$current\". Make it hide and show the panel instead? $cost [y/N]" n; then
+    json_fix key-fix "$file" "$key" && key_ok=yes && note "$key_name now hides and shows the panel, in place of \"$current\"."
+  else
+    note "Added no shortcut. $by_hand"
+  fi
   [ -z "$over" ] || note "$key_name is also set in the $over part of keys.json, which wins there."
 }
 
@@ -342,6 +344,8 @@ main() {
   printf '%s' "$done_list"
   if [ "$panel" = yes ] && [ "$key_ok" = yes ]; then
     say "$key_name hides and shows the panel; type 'tmux sessions' in the palette for the popup."
+  elif [ "$panel" = yes ]; then
+    say "Type 'Show or hide tmux panel' in the palette, or use the panel's collapse button; type 'tmux sessions' for the popup."
   else
     say "Type 'tmux sessions' in the palette for the popup."
   fi
