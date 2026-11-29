@@ -54,6 +54,7 @@ import { groups, sessionsNote } from "./rows.js";
 import { mode } from "./mode.js";
 import { claimCommand, foldedSections, sharedStorage, toggleFold } from "./shared.js";
 import { isStrip, panelBlock, toggleStrip } from "./strip.js";
+import { MARK, avatarText, sessionColors } from "./avatar.js";
 
 /** @typedef {import("gpui-kit").Context} Context */
 /** @typedef {import("gpui-kit").AsyncContext} AsyncContext */
@@ -101,6 +102,7 @@ function palette() {
     raised: c("raised"),
     popover: c("popover"),
     chrome: c("chrome"),
+    border: c("border"),
     ansi6: c("ansi6"),
   };
 }
@@ -388,7 +390,8 @@ export default class HerdrTmux extends View {
 
   /**
    * The strip: the toggle at the top, then one 32 by 26 cell per session and per detected
-   * agent, as Herdr's sidebar rail draws its spaces. Folds and notes don't apply here.
+   * agent, as Herdr's sidebar rail draws its spaces. A session shows an 18px avatar tile like a
+   * space's in Herdr's spaces list; an agent its program icon. Folds and notes don't apply here.
    * @param {Palette} t
    * @param {import("./strip.js").Block} block
    * @param {boolean} unsupported
@@ -422,18 +425,39 @@ export default class HerdrTmux extends View {
             .on_click((_e, cx) => click(cx))
             .child(icon),
         );
-    const sessions =
-      unsupported || this.poller.missing
-        ? []
-        : this.poller.sessions.map((session) =>
-            cell(
-              `tmux-session-${session.id}`,
-              session.id === selected,
-              session.name,
-              (cx) => this.open(cx, { session }),
-              svg(`mods/${MOD}/terminal.svg`).size(14).text_color(t.ansi6),
-            ),
-          );
+    /**
+     * @param {string} fill
+     * @param {string} text
+     */
+    const tile = (fill, text) =>
+      h_flex()
+        .size(18)
+        .flex_none()
+        .rounded(5)
+        .bg(/** @type {Color} */ (fill))
+        .items_center()
+        .justify_center()
+        .text_size(10.5)
+        .font_bold()
+        .text_color("#ffffff")
+        .child(text);
+    const listed = unsupported || this.poller.missing ? [] : this.poller.sessions;
+    // With none listed (tmux not answered yet, or no sessions) the kept colours stay as they are.
+    const colors = listed.length
+      ? sessionColors(
+          storage,
+          listed.map((s) => s.name),
+        )
+      : {};
+    const sessions = listed.map((session) =>
+      cell(
+        `tmux-session-${session.id}`,
+        session.id === selected,
+        session.name,
+        (cx) => this.open(cx, { session }),
+        tile(MARK[colors[session.name]] ?? t.ansi6, avatarText(session.name)),
+      ),
+    );
     const agents = unsupported
       ? []
       : found.map((row) =>
@@ -442,11 +466,7 @@ export default class HerdrTmux extends View {
             row.focused,
             agentTip(row),
             (cx) => this.activate(row, cx),
-            this.programIcon(t, row.program) ??
-              div()
-                .text_size(12)
-                .text_color(row.focused ? t.foreground : t.muted)
-                .child(row.program.name.slice(0, 1).toUpperCase()),
+            this.programIcon(t, row.program) ?? tile(t.dim, avatarText(row.program.name)),
           ),
         );
     return v_flex()
@@ -472,7 +492,13 @@ export default class HerdrTmux extends View {
           .pb(14)
           .gap(2)
           .overflow_y_scrollbar()
-          .children([...sessions, ...(sessions.length && agents.length ? [div().h(8).flex_none()] : []), ...agents]),
+          .children([
+            ...sessions,
+            ...(sessions.length && agents.length
+              ? [h_flex().flex_none().justify_center().py(4).child(div().w(20).h(1).bg(t.border))]
+              : []),
+            ...agents,
+          ]),
       );
   }
 
