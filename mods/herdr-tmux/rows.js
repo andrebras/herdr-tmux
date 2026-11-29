@@ -102,6 +102,19 @@ export function groups(rows) {
   return [...byId.values()];
 }
 
+/**
+ * The note under the Sessions heading, or null when there are sessions to list. Before tmux's
+ * first answer the list is still loading, and a server that fails to answer is not the same as
+ * one with no sessions.
+ * @param {{ failing: boolean, lastOutput: string | null, sessions: unknown[] }} tmux the Poller
+ * @returns {string | null}
+ */
+export function sessionsNote({ failing, lastOutput, sessions }) {
+  if (failing) return "tmux isn't answering. Trying again…";
+  if (lastOutput === null) return "Looking for tmux…";
+  return sessions.length ? null : "No tmux sessions. The terminal button above starts one.";
+}
+
 /** How long a clicked row stays selected while Herdr and tmux catch up. */
 export const HOLD_MS = 3000;
 
