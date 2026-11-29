@@ -210,9 +210,11 @@ export class Controller {
     const rows = detectedRows(this.found, (key) => programFor(catalog, key), paneContexts, selectedPid);
     const { selected } = followFocus(this.pending, rows.find((r) => r.focused)?.key, this.now());
     for (const row of rows) row.focused = row.key === selected;
+    // Looked up again so the host keeps Herdr's own type, with its name.
+    const hostId = this.hostSpace(clients, current, spaces)?.id;
     return {
       spaces,
-      host: this.hostSpace(clients, current, spaces),
+      host: spaces.find((s) => s.id === hostId),
       session: selectedSession(clients, current),
       rows,
     };
