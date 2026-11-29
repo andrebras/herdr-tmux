@@ -57,6 +57,8 @@ export class Poller {
     this.binary = null;
     /** tmux isn't installed (looked for and not found). */
     this.missing = false;
+    /** The last tmux call failed (not "no server": tmux didn't answer); cleared by an answer. */
+    this.failing = false;
     /** @type {Session[]} */
     this.sessions = [];
     /** @type {Client[]} */
@@ -133,6 +135,7 @@ export class Poller {
     }
     if (result && (result.code === 0 || NO_SERVER.test(result.stderr))) {
       const output = result.code === 0 ? result.stdout : "";
+      this.failing = false;
       // Most polls find nothing changed: then there is nothing to read again.
       if (output === this.lastOutput) return;
       this.lastOutput = output;
@@ -144,6 +147,7 @@ export class Poller {
     }
     this.sessions = [];
     this.clients = [];
+    this.failing = true;
     this.lastOutput = null;
     this.tmuxRetry = now + TMUX_RETRY_MS;
     if (strict) throw new Error(result?.stderr.trim() || "Could not list tmux sessions.");
