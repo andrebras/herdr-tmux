@@ -36,7 +36,7 @@ To try your change in Herdr, copy `mods/herdr-tmux` into `~/.config/herdr-app/mo
 | `npm run lint`         | Checks the code for common mistakes.                                                                                                                                                           |
 | `npm run format`       | Formats the code, Markdown files included.                                                                                                                                                     |
 | `npm run format:check` | Checks the formatting without changing anything.                                                                                                                                               |
-| `npm run typecheck`    | Checks the types; `main.js` too when Herdr is installed.                                                                                                                                       |
+| `npm run typecheck`    | Checks the types, `main.js` included, against the pinned Herdr type files in `types/`, and also against your installed Herdr's.                                                                |
 | `bin/bench-herdr`      | Times the parsing inside Herdr, on 2,000 processes and 80 tmux panes: each poll (tmux's answer, agent matching and row text) under 16 ms, the process list under 50 ms. Skipped without Herdr. |
 | `bin/ci`               | Runs everything above, and loads the mod with `herdr-app check` when Herdr is installed.                                                                                                       |
 
@@ -44,7 +44,7 @@ To try your change in Herdr, copy `mods/herdr-tmux` into `~/.config/herdr-app/mo
 
 GitHub's CI cannot run `herdr-app check`, because Herdr is not installed there. Run `bin/ci` on your own computer, and make sure it passes, before you open a pull request.
 
-`main.js` is type-checked against the type files your installed Herdr writes. To check it against another Herdr, such as upstream Herdr's source, put that `herdr.d.ts` and a `gpui-kit.d.ts` in a folder and run `HERDR_TYPES=<folder> bin/typecheck-herdr`.
+`main.js` is type-checked with TypeScript against Herdr's two type files, `herdr.d.ts` and `gpui-kit.d.ts`. `types/herdr-0.1.18/` holds a copy of the official Herdr 0.1.18 release's files, so this check runs everywhere, GitHub's CI included. Don't edit them: `bin/update-herdr-types <version>` downloads an official release, checks its sha256 checksum, and writes that version's files into `types/herdr-<version>/`; then point `pinned` in `bin/typecheck-herdr` at the new folder. Where Herdr is installed, `bin/typecheck-herdr` also checks `main.js` against the files your Herdr writes into its folder, and says which set failed. To check it against another folder holding both files, run `HERDR_TYPES=<folder> bin/typecheck-herdr`.
 
 ## Tests
 
