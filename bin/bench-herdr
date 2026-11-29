@@ -1,7 +1,7 @@
 #!/bin/sh
 # Times the mod's parsing and matching inside Herdr's JavaScript engine (bench/main.js), on a
-# busy computer's ps and tmux output. "poll" (tmux's answer and the agent matching, which run
-# every poll and redraw) must take under 16 ms, one frame. "ps" (the process list, read only
+# busy computer's ps and tmux output. "poll" (tmux's whole answer, the agent matching and the
+# rows' text, which run every poll and redraw) must take under 16 ms, one frame. "ps" (the process list, read only
 # when a program changes or every 30 s) must take under 50 ms. Each case runs 3 times and the
 # middle time counts. Where Herdr isn't installed, as on GitHub's CI, it says so and skips.
 set -eu
@@ -14,7 +14,7 @@ home=$(mktemp -d)
 trap 'rm -rf "$home"' EXIT
 mod="$home/mods/herdr-tmux-bench"
 mkdir -p "$mod"
-cp bench/main.js bench/input.js mods/herdr-tmux/discovery.js "$mod/"
+cp bench/main.js bench/input.js mods/herdr-tmux/discovery.js mods/herdr-tmux/tmux.js mods/herdr-tmux/rows.js "$mod/"
 echo '{ "place": "none", "title": "herdr-tmux bench" }' >"$mod/mod.json"
 status=0
 for c in poll ps; do
