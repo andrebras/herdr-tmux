@@ -35,6 +35,7 @@ import {
   panes,
   props,
   run,
+  setShared,
   shared,
   spaces,
   terminals,
@@ -46,6 +47,7 @@ import { Poller, polls, supported } from "./poll.js";
 import { Controller } from "./controller.js";
 import { groups, sessionsNote } from "./rows.js";
 import { mode } from "./mode.js";
+import { foldedSections, sharedStorage, toggleFold } from "./shared.js";
 
 /** @typedef {import("gpui-kit").Context} Context */
 /** @typedef {import("gpui-kit").AsyncContext} AsyncContext */
@@ -56,19 +58,10 @@ import { mode } from "./mode.js";
 /** @typedef {import("./controller.js").Ui} Ui */
 /** @typedef {import("gpui-kit").Element} Element */
 
-/**
- * A list of strings kept in this mod's storage; empty when missing or unreadable.
- * @param {string} key
- * @returns {string[]}
- */
-function storedList(key) {
-  try {
-    const value = JSON.parse(localStorage.getItem(key) ?? "[]");
-    return Array.isArray(value) ? value.filter((v) => typeof v === "string") : [];
-  } catch {
-    return [];
-  }
-}
+// What the block and the popup share: Herdr's shared state, with this copy's old
+// localStorage read once for what it held before.
+const SHARED = { get: shared, set: setShared };
+const storage = sharedStorage(SHARED, localStorage);
 
 // Herdr's terminals, as the modules read them.
 const liveTerminals = () => /** @type {import("./controller.js").Terminal[]} */ (terminals());
@@ -128,8 +121,6 @@ export default class HerdrTmux extends View {
   controller;
   /** @type {Poller} what tmux and ps said last */
   poller;
-  /** @type {Set<string>} folded sections */
-  folded;
   /** @type {Map<string, Program>} Herdr's program table, for agent names and icons */
   catalog;
   catalogLoaded = false;
@@ -157,9 +148,8 @@ export default class HerdrTmux extends View {
       home,
       run,
       notify: (body) => notify({ title: "tmux", body, level: "error" }),
-      storage: localStorage,
+      storage,
     });
-    this.folded = new Set(storedList("folded"));
     const cached = /** @type {Record<string, Program[]> | null} */ (shared(KNOWN));
     this.catalog = new Map((cached?.[""] ?? []).map((p) => [p.key, p]));
     if (checking()) return;
@@ -247,10 +237,13 @@ export default class HerdrTmux extends View {
    * @param {Context} cx
    */
   fold(id, cx) {
-    if (this.folded.has(id)) this.folded.delete(id);
-    else this.folded.add(id);
-    localStorage.setItem("folded", JSON.stringify([...this.folded]));
+    toggleFold(storage, id);
     cx.notify();
+  }
+
+  /** The folded sections, as the block and the popup share them. */
+  get folded() {
+    return foldedSections(storage);
   }
 
   /**
