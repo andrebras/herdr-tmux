@@ -27,11 +27,16 @@ test("reads sessions and clients from tmux's answer and skips other lines", () =
   assert.deepEqual(parseSnapshot(out), {
     sessions: [
       { id: "$1", server: "900", socket: SOCKET, name: "acme-web" },
-      { id: "$2", server: "900", socket: SOCKET, name: "name\twith a tab" },
+      { id: "$2", server: "900", socket: SOCKET, name: "namewith a tab" },
     ],
     clients: [{ pid: 55, session: "$1", name: "/dev/ttys004" }],
   });
   assert.deepEqual(INSPECT_ARGS.slice(0, 4), ["-u", "-L", "default", "list-sessions"]);
+});
+
+test("control characters in session names are dropped", () => {
+  const { sessions } = parseSnapshot(`session\t$3\t900\t${SOCKET}\tacme\x1b[2J\x07-web\x7f`);
+  assert.equal(sessions[0]?.name, "acme[2J-web");
 });
 
 test("finds tmux clients in Herdr panes on this computer only", () => {

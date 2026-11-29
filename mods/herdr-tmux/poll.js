@@ -10,7 +10,8 @@
 import { INSPECT_ARGS, NO_SERVER, parseSnapshot } from "./tmux.js";
 import {
   PS_ARGS,
-  TMUX_PANE_ARGS,
+  LIST_PANES_ARGS,
+  LIST_CLIENTS_ARGS,
   parseProcesses,
   paneCommands,
   parseTmuxPanes,
@@ -26,7 +27,7 @@ import {
  */
 
 /** Sessions, clients and panes in one tmux call; each parser keeps only its own lines. */
-export const POLL_ARGS = [...INSPECT_ARGS, ";", ...TMUX_PANE_ARGS.slice(3)];
+export const POLL_ARGS = [...INSPECT_ARGS, ";", ...LIST_PANES_ARGS, ";", ...LIST_CLIENTS_ARGS];
 
 export const TMUX_RETRY_MS = 15000;
 export const PS_EVERY_MS = 30000;

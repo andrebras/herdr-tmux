@@ -28,7 +28,7 @@ herdr-tmux is a mod for the Herdr desktop app. Reports are welcome on anything t
 What herdr-tmux does, by design:
 
 - **Reads** the process list through `ps`; of each command line it keeps only which agent it is. From tmux, session and window names, pane titles and positions, each pane's current program and which session each client shows. It reads no files.
-- **Runs** `tmux` (on the default server: to list sessions, clients and panes; on a click, to switch a client, pick a window and pane, attach or start a session), `ps`, and `/bin/sh -c "command -v tmux"`. Names reach tmux as arguments, never through a shell, and a folder's `#` is escaped so tmux never reads it as a format. On macOS, from an agent's details dialog only: `/bin/ps` for that process, and `osascript` with a fixed script that takes the checked terminal device as its argument.
+- **Runs** `tmux` (on the default server: to list sessions, clients and panes; on a click, to switch a client, pick a window and pane, attach or start a session), `ps`, and `/bin/sh -c "command -v tmux"`. `ps` and `tmux` are found on the `PATH`, so a program of that name earlier on the `PATH` runs in their place, with the same rights as your shell. Names reach tmux as arguments, never through a shell, and a folder's `#` is escaped so tmux never reads it as a format. On macOS, from an agent's details dialog only: `/bin/ps` for that process, and `osascript` with a fixed script that takes the checked terminal device as its argument.
 - **Asks Herdr** only to focus a pane, make a tab or a space that attaches to tmux, show a space, open its details dialog and post a notice.
 - **Stores** two things in the mod's local storage, which Herdr keeps in its own folder: the host space's id, and which sections are folded.
 
