@@ -44,6 +44,12 @@ export function liveTitle(title, program) {
 }
 
 /**
+ * The view's key for an agent's row.
+ * @param {number} pid
+ */
+export const agentKey = (pid) => `detected-agent-${pid}`;
+
+/**
  * The program table's entry for an agent, or a plain one with Herdr's agent icon.
  * @param {Map<string, Program>} catalog
  * @param {string} key
@@ -71,7 +77,7 @@ export function detectedRows(found, program, contexts, selected) {
     /** @type {Row["kind"]} */
     const kind = tmux ? "tmux" : agent.pane ? "pane" : "external";
     return {
-      key: `detected-agent-${agent.pid}`,
+      key: agentKey(agent.pid),
       pid: agent.pid,
       kind,
       program: p,
