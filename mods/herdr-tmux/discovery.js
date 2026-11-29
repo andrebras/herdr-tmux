@@ -8,17 +8,19 @@
  *  command line comes last, so spaces inside it never shift the columns before it. */
 export const PS_ARGS = ["-xww", "-o", "pid=", "-o", "ppid=", "-o", "tty=", "-o", "args="];
 
-/** tmux's panes (server, ids, the pane's first process, names, titles, current program)
- *  and clients (which pane and window each one shows). */
-export const TMUX_PANE_ARGS = [
-  "-u",
-  "-L",
-  "default",
+/** tmux's panes: server, ids, the pane's first process, the computer's name in full and short,
+ *  names, titles, current program. Fixed-shape fields come before the names, so a tab in a
+ *  name never moves them. */
+export const LIST_PANES_ARGS = [
   "list-panes",
   "-a",
   "-F",
-  "#{pid}\t#{session_id}\t#{window_id}\t#{pane_id}\t#{pane_pid}\t#{pane_dead}\t#{session_name}\t#{window_index}\t#{pane_index}\t#{window_name}\t#{pane_title}\t#{pane_current_command}",
-  ";",
+  "#{pid}\t#{session_id}\t#{window_id}\t#{pane_id}\t#{pane_pid}\t#{pane_dead}\t#{host}\t#{host_short}\t#{session_name}\t#{window_index}\t#{pane_index}\t#{window_name}\t#{pane_title}\t#{pane_current_command}",
+];
+
+/** tmux's clients, with the server and the pane and window each one shows. Its lines start
+ *  with "client" like those of tmux.js's list-clients, and have one more field. */
+export const LIST_CLIENTS_ARGS = [
   "list-clients",
   "-F",
   "client\t#{client_pid}\t#{pid}\t#{session_id}\t#{pane_id}\t#{window_id}",
@@ -43,9 +45,10 @@ export const TMUX_PANE_ARGS = [
  *   terminal: string | undefined, tty: string }} Detected
  */
 
-// Control characters, which a crafted session or pane title could use to draw on the screen.
+/** Control characters, which a crafted session name or pane title could use to draw on the
+ *  screen. */
 // eslint-disable-next-line no-control-regex -- matching them is the point
-const CONTROL = /[\x00-\x1f\x7f]/g;
+export const CONTROL = /[\x00-\x1f\x7f]/g;
 
 // Executable names of agents, as their key in Herdr's program table (`knownAgents()`).
 const KEYS = new Map([
@@ -139,7 +142,8 @@ export function paneCommands(stdout) {
     .join(" ");
 }
 
-// A title that says nothing: a version, the agent's own name, a shell, a host name.
+// A title that says nothing: a version, the agent's own name, a shell, a host name. tmux's
+// default pane title is the computer's name, which is dropped separately (see `telling`).
 const UNTELLING = /^(?:v?\d+(?:\.\d+)+|claude(?: code)?|codex|zsh|bash|sh|[\w.-]+\.local)$/i;
 
 /**
@@ -151,8 +155,18 @@ const isId = (value, sign) =>
   value !== undefined && value.length > 1 && value[0] === sign && DIGITS.test(value.slice(1));
 
 /**
- * The live panes in tmux's answer to TMUX_PANE_ARGS, by each pane's first process. A title
- * that says nothing (a version, the agent's own name, a shell, a host name) is left out.
+ * Whether a title says something: not empty, not UNTELLING, and not the computer's name
+ * (`hosts`, in lowercase), which tmux gives a pane until something names it.
+ * @param {string | undefined} value
+ * @param {string[]} hosts
+ * @returns {value is string}
+ */
+const telling = (value, hosts) =>
+  value !== undefined && value !== "" && !UNTELLING.test(value) && !hosts.includes(value.toLowerCase());
+
+/**
+ * The live panes in tmux's answer to LIST_PANES_ARGS, by each pane's first process. A title
+ * that says nothing (a version, the agent's own name, a shell, the computer's name) is left out.
  * Control characters in names and titles are dropped.
  * @param {string} stdout
  * @returns {Map<number, TmuxPane[]>}
@@ -161,15 +175,29 @@ export function parseTmuxPanes(stdout) {
   /** @type {Map<number, TmuxPane[]>} */
   const panes = new Map();
   for (const line of stdout.split("\n")) {
-    const [server, session, window, pane, root, dead, label, windowIndex, paneIndex, windowName, paneTitle] =
-      line.split("\t");
+    const [
+      server,
+      session,
+      window,
+      pane,
+      root,
+      dead,
+      host,
+      hostShort,
+      label,
+      windowIndex,
+      paneIndex,
+      windowName,
+      paneTitle,
+    ] = line.split("\t");
     if (dead !== "0" || !label || !isId(session, "$") || !isId(window, "@") || !isId(pane, "%")) continue;
     if (!DIGITS.test(server) || !DIGITS.test(root)) continue;
     const pid = Number(root);
     const position = DIGITS.test(windowIndex) && DIGITS.test(paneIndex) ? windowIndex + "." + paneIndex : pane;
+    const hosts = [host, hostShort].flatMap((name) => (name ? [name.toLowerCase()] : []));
     const titles = [paneTitle, windowName]
       .map((value) => value?.replace(CONTROL, "").trim())
-      .filter((value) => value && !UNTELLING.test(value));
+      .filter((value) => telling(value, hosts));
     const value = {
       server,
       session,
@@ -187,7 +215,7 @@ export function parseTmuxPanes(stdout) {
 }
 
 /**
- * The tmux clients in tmux's answer to TMUX_PANE_ARGS, by process id. Other lines are skipped.
+ * The tmux clients in tmux's answer to LIST_CLIENTS_ARGS, by process id. Other lines are skipped.
  * @param {string} stdout
  * @returns {Map<number, TmuxFocus>}
  */

@@ -6,6 +6,8 @@
 // when you run it with no -L or -S). Session and window names reach tmux as arguments, never
 // through a shell, and a folder is escaped so tmux never reads it as a format.
 
+import { CONTROL } from "./discovery.js";
+
 // Marks the terminals this mod starts to attach to tmux, so they are reused before others.
 const MARKER = "herdr-tmux-client";
 const SESSION_FORMAT = "session\t#{session_id}\t#{pid}\t#{socket_path}\t#{session_name}";
@@ -48,7 +50,8 @@ export const NO_SERVER = /no server running|error connecting to .*\(No such file
 
 /**
  * The sessions and clients in tmux's answer to INSPECT_ARGS (or to new-session with its
- * format). Other lines are skipped, so the answer can share a call with other lists.
+ * format). Other lines are skipped, so the answer can share a call with other lists. Control
+ * characters in session names are dropped, so a crafted name can't draw on the screen.
  * @param {string} stdout
  * @returns {{ sessions: Session[], clients: Client[] }}
  */
@@ -67,7 +70,7 @@ export function parseSnapshot(stdout) {
       rest.length > 1
     ) {
       const [socket, ...name] = rest;
-      sessions.push({ id: first, server: second, socket, name: name.join("\t") });
+      sessions.push({ id: first, server: second, socket, name: name.join("\t").replace(CONTROL, "") });
     } else if (kind === "client" && /^\d+$/.test(first) && /^\$\d+$/.test(second) && rest.length) {
       clients.push({ pid: Number(first), session: second, name: rest.join("\t") });
     }
