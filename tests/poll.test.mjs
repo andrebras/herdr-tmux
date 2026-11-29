@@ -80,6 +80,28 @@ test("a tmux that stops answering drops its sessions, keeps its last panes, and 
   assert.deepEqual(calls, ["tmux"]);
 });
 
+test("says when tmux fails to answer, and stops saying so once it answers again", async () => {
+  let reply = () => ({ code: 1, stdout: "", stderr: "server not responding" });
+  const { poller } = fake((command) => (command === "/bin/sh" ? ok("/usr/bin/tmux") : reply()));
+  assert.equal(poller.failing, false);
+  await poller.refreshTmux({ now: 0 });
+  assert.equal(poller.failing, true);
+  reply = () => ({ code: 1, stdout: "", stderr: `no server running on ${SOCKET}` });
+  await poller.refreshTmux({ now: TMUX_RETRY_MS });
+  assert.equal(poller.failing, false);
+  reply = () => {
+    throw new Error("timed out");
+  };
+  await poller.refreshTmux({ now: 2 * TMUX_RETRY_MS });
+  assert.equal(poller.failing, true);
+  reply = () => ok(POLL_OUTPUT);
+  await poller.refreshTmux({ now: 3 * TMUX_RETRY_MS });
+  assert.equal(poller.failing, false);
+  reply = () => ({ code: 1, stdout: "", stderr: "lost server" });
+  await assert.rejects(poller.refreshTmux({ strict: true }));
+  assert.equal(poller.failing, true);
+});
+
 test("an action that needs a fresh answer gets the error", async () => {
   const { poller } = fake((command) =>
     command === "/bin/sh" ? ok("/usr/bin/tmux") : { code: 1, stdout: "", stderr: "lost server" },
