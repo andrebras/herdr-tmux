@@ -30,15 +30,15 @@ To try your change in Herdr, copy `mods/herdr-tmux` into `~/.config/herdr-app/mo
 
 ## Checks
 
-| Command                | What it does                                                                                                                                      |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `npm test`             | Runs the unit tests, and the tests against this system's real `ps` and `tmux`.                                                                    |
-| `npm run lint`         | Checks the code for common mistakes.                                                                                                              |
-| `npm run format`       | Formats the code, Markdown files included.                                                                                                        |
-| `npm run format:check` | Checks the formatting without changing anything.                                                                                                  |
-| `npm run typecheck`    | Checks the types; `main.js` too when Herdr is installed.                                                                                          |
-| `bin/bench-herdr`      | Times the parsing inside Herdr, on 2,000 processes and 80 tmux panes: each poll under 16 ms, the process list under 50 ms. Skipped without Herdr. |
-| `bin/ci`               | Runs everything above, and loads the mod with `herdr-app check` when Herdr is installed.                                                          |
+| Command                | What it does                                                                                                                                                                                   |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm test`             | Runs the unit tests, and the tests against this system's real `ps` and `tmux`.                                                                                                                 |
+| `npm run lint`         | Checks the code for common mistakes.                                                                                                                                                           |
+| `npm run format`       | Formats the code, Markdown files included.                                                                                                                                                     |
+| `npm run format:check` | Checks the formatting without changing anything.                                                                                                                                               |
+| `npm run typecheck`    | Checks the types; `main.js` too when Herdr is installed.                                                                                                                                       |
+| `bin/bench-herdr`      | Times the parsing inside Herdr, on 2,000 processes and 80 tmux panes: each poll (tmux's answer, agent matching and row text) under 16 ms, the process list under 50 ms. Skipped without Herdr. |
+| `bin/ci`               | Runs everything above, and loads the mod with `herdr-app check` when Herdr is installed.                                                                                                       |
 
 `herdr-app check` loads the mod in Herdr and reports any error. `bin/ci` runs it with a temporary Herdr folder, so your own setup is not touched.
 
