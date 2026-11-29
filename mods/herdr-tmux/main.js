@@ -125,6 +125,8 @@ export default class HerdrTmux extends View {
   /** @type {Map<string, Program>} Herdr's program table, for agent names and icons */
   catalog;
   catalogLoaded = false;
+  /** @type {import("gpui-kit").Task | null} asks for the program table again until it loads */
+  catalogRetry = null;
   catalogLoading = false;
 
   /**
@@ -155,9 +157,9 @@ export default class HerdrTmux extends View {
     const tick = (/** @type {Context | AsyncContext} */ cx) => this.controller.tick(ui(cx), polls(window()));
     tick(cx);
     cx.timer.every(250, tick);
-    this.loadCatalog(cx);
     // A failed check is not kept, so ask again until one answers.
-    cx.timer.every(30000, (cx) => this.loadCatalog(cx));
+    this.catalogRetry = cx.timer.every(30000, (cx) => this.loadCatalog(cx));
+    this.loadCatalog(cx);
     cx.spawn(async (cx) => {
       for (;;) {
         const command = await nextCommand();
@@ -174,6 +176,7 @@ export default class HerdrTmux extends View {
       try {
         this.catalog = new Map((await knownAgents()).map((p) => [p.key, p]));
         this.catalogLoaded = true;
+        this.catalogRetry?.cancel();
         cx.notify();
       } catch {
         // Tried again on the next 30 s tick.
