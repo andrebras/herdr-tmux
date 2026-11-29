@@ -16,6 +16,7 @@
     "mods/herdr-tmux/external.js",
     "mods/herdr-tmux/poll.js",
     "mods/herdr-tmux/open.js",
-    "mods/herdr-tmux/rows.js"
+    "mods/herdr-tmux/rows.js",
+    "mods/herdr-tmux/controller.js"
   ]
 }

@@ -37,22 +37,18 @@ import {
   theme,
   window,
 } from "herdr";
-import { findClients, pickClient, resolveHost, selectedSession } from "./tmux.js";
-import { detectedAgents, focusedTmux, selectedDetectedAgent } from "./discovery.js";
 import { DetailsDialog } from "./details.js";
 import { Poller, polls, supported } from "./poll.js";
-import { ATTACH_WAIT_MS, openSession, waitForAttach } from "./open.js";
-import { detectedRows, followFocus, groups, programFor, sessionsNote, HOLD_MS } from "./rows.js";
+import { Controller } from "./controller.js";
+import { groups, sessionsNote } from "./rows.js";
 
 /** @typedef {import("gpui-kit").Context} Context */
 /** @typedef {import("gpui-kit").AsyncContext} AsyncContext */
-/** @typedef {import("./tmux.js").Session} Session */
-/** @typedef {import("./tmux.js").Target} Target */
 /** @typedef {import("./rows.js").Row} Row */
 /** @typedef {import("./rows.js").Program} Program */
 /** @typedef {import("gpui-kit").Color} Color */
 /** @typedef {ReturnType<typeof palette>} Palette */
-/** @typedef {import("./tmux.js").Terminal & import("./discovery.js").Terminal} HerdrTerminal */
+/** @typedef {import("./controller.js").Ui} Ui */
 
 /**
  * A list of strings kept in this mod's storage; empty when missing or unreadable.
@@ -69,7 +65,19 @@ function storedList(key) {
 }
 
 // Herdr's terminals, as the modules read them.
-const liveTerminals = () => /** @type {HerdrTerminal[]} */ (terminals());
+const liveTerminals = () => /** @type {import("./controller.js").Terminal[]} */ (terminals());
+
+/**
+ * A Herdr task context, as the controller uses it: tasks it starts get their own.
+ * @param {Context | AsyncContext} cx
+ * @returns {Ui}
+ */
+const ui = (cx) => ({
+  spawn: (task) => {
+    cx.spawn((cx) => task(ui(cx)));
+  },
+  notify: () => cx.notify(),
+});
 
 // The theme colours this mod draws with. Herdr gives each as a "#rrggbb" string; one that is
 // missing or isn't one falls back to grey.
@@ -100,9 +108,6 @@ const isColor = (s) => s.startsWith("#");
 
 // This mod's folder name: it opens its own details dialog by it.
 const MOD = "herdr-tmux";
-// How often it looks, and how soon after a click.
-const POLL_MS = 1500;
-const SOON_MS = 300;
 // Herdr's New menu keeps its last list of agents here, so names show before knownAgents answers.
 const KNOWN = "new-menu.agents";
 
@@ -111,25 +116,14 @@ export default class HerdrTmux extends View {
   // declarations (undefined until then) never wipe what init() sets.
   /** @type {DetailsDialog | null} set in a copy opened as an agent's details dialog */
   dialog;
+  /** @type {Controller} the polls, the opens and what they found */
+  controller;
   /** @type {Poller} what tmux and ps said last */
   poller;
-  /** @type {string | null} the space tmux opens in, kept across restarts */
-  host;
-  /** @type {string | null} the Herdr terminal of the tmux client used last */
-  lastClient;
   /** @type {Set<string>} folded sections */
   folded;
-  /** @type {{ key: string, until: number } | null} a clicked row, selected until focus follows */
-  pending;
-  /** @type {{ request: import("./open.js").Request } | null} the open waiting for its turn */
-  request;
   /** @type {Map<string, Program>} Herdr's program table, for agent names and icons */
   catalog;
-  busy = false;
-  polling = false;
-  nextPoll = 0;
-  attachingUntil = 0;
-  drawn = "";
   catalogLoaded = false;
   catalogLoading = false;
 
@@ -142,19 +136,23 @@ export default class HerdrTmux extends View {
     this.dialog = agent ? new DetailsDialog(agent) : null;
     if (this.dialog) return;
     this.poller = new Poller(exec);
-    this.host = localStorage.getItem("host");
-    this.lastClient = null;
+    this.controller = new Controller({
+      poller: this.poller,
+      terminals: liveTerminals,
+      panes,
+      focused,
+      spaces,
+      agents,
+      home,
+      run,
+      notify: (body) => notify({ title: "tmux", body, level: "error" }),
+      storage: localStorage,
+    });
     this.folded = new Set(storedList("folded"));
-    this.pending = null;
-    this.request = null;
     const cached = /** @type {Record<string, Program[]> | null} */ (shared(KNOWN));
     this.catalog = new Map((cached?.[""] ?? []).map((p) => [p.key, p]));
     if (checking()) return;
-    const tick = (/** @type {Context | AsyncContext} */ cx) => {
-      // A clicked row whose hold ran out (an open that failed) goes back to what focus says.
-      if (this.pending && Date.now() >= this.pending.until) cx.notify();
-      if (polls(window()) && Date.now() >= this.nextPoll) this.poll(cx);
-    };
+    const tick = (/** @type {Context | AsyncContext} */ cx) => this.controller.tick(ui(cx), polls(window()));
     tick(cx);
     cx.timer.every(250, tick);
     this.loadCatalog(cx);
@@ -163,38 +161,7 @@ export default class HerdrTmux extends View {
     cx.spawn(async (cx) => {
       for (;;) {
         const command = await nextCommand();
-        if (command === "new-session" && supported(window()?.platform)) this.open(cx, {});
-      }
-    });
-  }
-
-  /** @param {Context | AsyncContext} cx */
-  poll(cx) {
-    if (this.polling || this.busy) return;
-    this.polling = true;
-    this.nextPoll = Date.now() + POLL_MS;
-    cx.spawn(async (cx) => {
-      try {
-        await this.poller.poll(liveTerminals().map((t) => t.foreground?.pid ?? t.pid));
-      } finally {
-        this.polling = false;
-        // Redraw only when what the list shows changed.
-        // The clients and the focused tmux pane move the selection when tmux switches.
-        const { active, found } = this.detect();
-        const drawn = JSON.stringify([
-          this.poller.binary,
-          this.poller.missing,
-          this.poller.failing,
-          this.poller.sessions,
-          this.poller.clients,
-          active,
-          found,
-        ]);
-        if (drawn !== this.drawn) {
-          this.drawn = drawn;
-          cx.notify();
-        }
-        this.drain(cx);
+        if (command === "new-session" && supported(window()?.platform)) this.controller.open(ui(cx), {});
       }
     });
   }
@@ -216,76 +183,6 @@ export default class HerdrTmux extends View {
     });
   }
 
-  /** The focused tmux pane and the agents found outside Herdr's list. */
-  detect() {
-    const all = liveTerminals();
-    const current = focused();
-    const active = focusedTmux(
-      this.poller.tmuxClients,
-      all,
-      current?.shown ?? current?.terminal,
-      this.poller.processes,
-    );
-    const found = detectedAgents(this.poller.processes, this.poller.panes, all, panes(), agents(), active);
-    return { active, found, current };
-  }
-
-  /**
-   * Opens a session (or a pane in it), or starts one when `request.session` is missing. One at
-   * a time: a click while one is opening waits for it; a second new session is ignored.
-   * @param {Context | AsyncContext} cx
-   * @param {import("./open.js").Request} request
-   */
-  open(cx, request) {
-    if (!request.session && (this.busy || this.request)) return;
-    this.request = { request };
-    this.drain(cx);
-  }
-
-  /** @param {Context | AsyncContext} cx */
-  drain(cx) {
-    if (!this.request || this.polling || this.busy) return;
-    // A tab started to attach a moment ago and its client isn't in Herdr yet: wait, or a second
-    // click would open a second tab. The next poll tries again.
-    const inHerdr = findClients(this.poller.clients, liveTerminals(), panes()).length;
-    if (waitForAttach(this.attachingUntil, inHerdr, Date.now())) return;
-    const { request } = this.request;
-    this.request = null;
-    this.busy = true;
-    cx.spawn(async (cx) => {
-      try {
-        const done = await openSession(request, {
-          poller: this.poller,
-          run,
-          terminals: liveTerminals,
-          panes,
-          focused,
-          spaces,
-          home,
-          lastAddress: this.lastClient,
-          host: this.host,
-        });
-        if (done.client) this.lastClient = done.client;
-        else this.attachingUntil = Date.now() + ATTACH_WAIT_MS;
-        this.remember(done.host);
-      } catch (e) {
-        notify({ title: "tmux", body: String(/** @type {Error} */ (e)?.message ?? e), level: "error" });
-      } finally {
-        this.busy = false;
-        this.nextPoll = Date.now() + SOON_MS;
-        cx.notify();
-        this.drain(cx);
-      }
-    });
-  }
-
-  /** @param {string | null | undefined} host */
-  remember(host) {
-    if (!host || host === this.host) return;
-    this.host = host;
-    localStorage.setItem("host", host);
-  }
-
   /**
    * What a click on a detected agent does.
    * @param {Row} row
@@ -293,13 +190,13 @@ export default class HerdrTmux extends View {
    */
   activate(row, cx) {
     const { agent } = row;
-    if (row.kind !== "external") {
-      this.pending = { key: row.key, until: Date.now() + HOLD_MS };
-      this.nextPoll = Math.min(this.nextPoll, Date.now() + SOON_MS);
-    }
+    if (row.kind !== "external") this.controller.hold(row.key);
     if (agent.tmux) {
       const t = agent.tmux;
-      this.open(cx, { session: { id: t.session, server: t.server }, target: { window: t.window, pane: t.pane } });
+      this.controller.open(ui(cx), {
+        session: { id: t.session, server: t.server },
+        target: { window: t.window, pane: t.pane },
+      });
     } else if (agent.pane) {
       run("pane.focus", { pane: agent.pane });
     } else {
@@ -406,7 +303,7 @@ export default class HerdrTmux extends View {
           .tooltip(`Open ${session.name} in tmux`)
           .when(active, (el) => el.bg(t.selected))
           .when(!active, (el) => el.hover((s) => s.bg(t.hover)))
-          .on_click((_e, cx) => this.open(cx, { session }))
+          .on_click((_e, cx) => this.controller.open(ui(cx), { session }))
           .child(svg(`mods/${MOD}/terminal.svg`).size(14).flex_none().text_color(t.ansi6))
           .child(div().min_w(0).truncate().child(session.name)),
       );
@@ -471,24 +368,7 @@ export default class HerdrTmux extends View {
     if (this.dialog) return this.dialog.render(t);
     const platform = window()?.platform;
     const unsupported = Boolean(platform) && !supported(platform);
-    const workspaces = spaces();
-    const current = focused();
-    const clients = findClients(this.poller.clients, liveTerminals(), panes());
-    const host = this.poller.sessions.length
-      ? resolveHost(workspaces, pickClient(clients, current, workspaces, this.lastClient), this.host)
-      : undefined;
-    this.remember(host?.id);
-    const { active, found } = this.detect();
-    const selectedPid = selectedDetectedAgent(found, active, current?.pane);
-    const contexts = new Map();
-    for (const space of workspaces) {
-      for (const tab of space.tabs) contexts.set(tab.id, { space: space.id, name: space.name });
-    }
-    const paneContexts = new Map(panes().flatMap((p) => (contexts.has(p.tab) ? [[p.pane, contexts.get(p.tab)]] : [])));
-    const rows = detectedRows(found, (key) => programFor(this.catalog, key), paneContexts, selectedPid);
-    const follow = followFocus(this.pending, rows.find((r) => r.focused)?.key, Date.now());
-    this.pending = follow.pending;
-    for (const row of rows) row.focused = row.key === follow.selected;
+    const { spaces: workspaces, host, session, rows } = this.controller.show(this.catalog);
 
     const canStart = Boolean(this.poller.binary) && !unsupported;
     const header = h_flex()
@@ -515,7 +395,7 @@ export default class HerdrTmux extends View {
               workspaces.find((s) => s.active)?.machine ? "New tmux session on this computer" : "New tmux session here",
             )
             .hover((s) => s.bg(t.hover).text_color(t.foreground))
-            .on_click((_e, cx) => this.open(cx, {}))
+            .on_click((_e, cx) => this.controller.open(ui(cx), {}))
             .child(svg(`mods/${MOD}/terminal.svg`).size(14)),
         ),
       );
@@ -533,7 +413,7 @@ export default class HerdrTmux extends View {
                 "tmux isn't installed, so there are no sessions to list. Agents in other terminals still show.",
               ),
             ]
-          : this.sessionRows(t, selectedSession(clients, current), host)),
+          : this.sessionRows(t, session, host)),
         div().h(8).flex_none(),
         ...this.agentRows(t, rows),
       ];
