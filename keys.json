@@ -1,0 +1,1 @@
+{ "global": { "cmd-shift-b": "layout.toggle:tmux" } }
