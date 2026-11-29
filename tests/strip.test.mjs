@@ -1,6 +1,15 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { NARROW_PX, STRIP_PX, WIDE_PX, isStrip, keptWidth, ownBlock, toggleStrip } from "../mods/herdr-tmux/strip.js";
+import {
+  NARROW_PX,
+  STRIP_PX,
+  WIDE_PX,
+  isStrip,
+  keptWidth,
+  ownBlock,
+  panelBlock,
+  toggleStrip,
+} from "../mods/herdr-tmux/strip.js";
 
 const MOD = "herdr-tmux";
 const block = (id, px, content = { mod: MOD }) => ({ id, type: "block", size: px ? { px } : undefined, content });
@@ -79,4 +88,11 @@ test("collapsing a block with no px width keeps nothing", () => {
   const storage = memory({ width: "300" });
   toggleStrip({ id: "tmux", width: undefined }, storage, () => {});
   assert.equal(storage.map.get("width"), "300");
+});
+
+test("only the docked block folds: the popup and a details dialog never do", () => {
+  const layout = row(terminals, block("tmux", 280));
+  assert.deepEqual(panelBlock("block", layout, MOD), { id: "tmux", width: 280 });
+  assert.equal(panelBlock("popup", layout, MOD), null);
+  assert.equal(panelBlock("details", layout, MOD), null);
 });

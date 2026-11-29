@@ -50,6 +50,17 @@ export function ownBlock(layout, mod) {
 }
 
 /**
+ * The block's node for a copy of this mod: only the docked block folds, never the popup or a
+ * details dialog, which have no node of their own.
+ * @param {import("./mode.js").Mode} mode
+ * @param {unknown} layout
+ * @param {string} mod
+ */
+export function panelBlock(mode, layout, mod) {
+  return mode === "block" ? ownBlock(layout, mod) : null;
+}
+
+/**
  * Whether the panel draws the strip: it is narrower than `NARROW_PX`.
  * @param {Block | null} block
  */

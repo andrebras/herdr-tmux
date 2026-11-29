@@ -53,7 +53,7 @@ import { Controller } from "./controller.js";
 import { groups, sessionsNote } from "./rows.js";
 import { mode } from "./mode.js";
 import { claimCommand, foldedSections, sharedStorage, toggleFold } from "./shared.js";
-import { isStrip, ownBlock, toggleStrip } from "./strip.js";
+import { isStrip, panelBlock, toggleStrip } from "./strip.js";
 
 /** @typedef {import("gpui-kit").Context} Context */
 /** @typedef {import("gpui-kit").AsyncContext} AsyncContext */
@@ -529,7 +529,7 @@ export default class HerdrTmux extends View {
     const unsupported = Boolean(platform) && !supported(platform);
     const { spaces: workspaces, host, session, rows } = this.controller.show(this.catalog);
     // The popup never folds; the block folds only when it finds its own node in a row.
-    const block = this.popup ? null : ownBlock(layout(), MOD);
+    const block = panelBlock(this.popup ? "popup" : "block", layout(), MOD);
     if (block && isStrip(block)) return this.strip(t, block, unsupported, session, rows);
 
     const canStart = Boolean(this.poller.binary) && !unsupported;
