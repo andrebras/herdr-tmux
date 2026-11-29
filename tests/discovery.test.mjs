@@ -22,9 +22,9 @@ test("links detected processes to the focused tmux session and finds the selecte
     ].join("\n"),
   );
   const output = [
-    "900\t$0\t@3\t%4\t10\t0\tacme-web\t1\t0\tReview",
-    "900\t$2\t@3\t%4\t10\t0\tlinked\t2\t1\tReview",
-    "900\t$2\t@8\t%9\t30\t1\tdead\t3\t0\tDead",
+    "900\t$0\t@3\t%4\t10\t0\tbuild-box.example\tbuild-box\tacme-web\t1\t0\tReview",
+    "900\t$2\t@3\t%4\t10\t0\tbuild-box.example\tbuild-box\tlinked\t2\t1\tReview",
+    "900\t$2\t@8\t%9\t30\t1\tbuild-box.example\tbuild-box\tdead\t3\t0\tDead",
     "client\t55\t900\t$2\t%4\t@3",
   ].join("\n");
   const terminals = [
@@ -110,8 +110,8 @@ test("only the agent name is kept of a command line, never its arguments", () =>
 test("agents without a terminal are left out, and ones Herdr already lists are not repeated", () => {
   const ps = parseProcesses(["10 1 s010 claude", "11 1 s011 claude", "12 1 ?? codex"].join("\n"));
   const snapshot = [
-    "900\t$1\t@2\t%4\t10\t0\tProject\t1\t0\t2.1.311\tReview queue\tclaude",
-    "900\t$1\t@2\t%5\t11\t0\tProject\t1\t1\t2.1.311\tClaude Code\tclaude",
+    "900\t$1\t@2\t%4\t10\t0\tbuild-box.example\tbuild-box\tProject\t1\t0\t2.1.311\tReview queue\tclaude",
+    "900\t$1\t@2\t%5\t11\t0\tbuild-box.example\tbuild-box\tProject\t1\t1\t2.1.311\tClaude Code\tclaude",
   ].join("\n");
   const terminal = [{ address: "t1", foreground: { pid: 10 }, status: "idle" }];
   const found = detectedAgents(ps, parseTmuxPanes(snapshot), terminal, [], [{ address: "t1" }]);
@@ -145,15 +145,32 @@ test("an agent in a Herdr pane that doesn't report its status is listed with tha
 });
 
 test("control characters in tmux names and titles are dropped", () => {
-  const panes = parseTmuxPanes("900\t$1\t@2\t%4\t10\t0\tacme\x1b[31m\t1\t0\twin\x07\tFix\x1b totals\tclaude");
+  const panes = parseTmuxPanes(
+    "900\t$1\t@2\t%4\t10\t0\tbuild-box.example\tbuild-box\tacme\x1b[31m\t1\t0\twin\x07\tFix\x1b totals\tclaude",
+  );
   const [pane] = panes.get(10) ?? [];
   assert.equal(pane.label, "acme[31m");
   assert.deepEqual(pane.titles, ["Fix totals", "win"]);
 });
 
 test("pane programs change the signature, and client lines don't", () => {
-  const panes = "900\t$0\t@1\t%4\t61\t0\tProject\t1\t0\tReview\t\tzsh";
+  const panes = "900\t$0\t@1\t%4\t61\t0\tbuild-box.example\tbuild-box\tProject\t1\t0\tReview\t\tzsh";
   assert.equal(paneCommands(panes), "61:zsh");
   assert.equal(paneCommands(panes + "\nclient\t55\t900\t$0\t%4\t@1\nsession\t$0\t900\t/s\tx"), "61:zsh");
   assert.notEqual(paneCommands(panes.replace(/zsh$/, "claude")), paneCommands(panes));
+});
+
+test("a pane titled with the computer's name keeps no title, and a real title still shows", () => {
+  const panes = parseTmuxPanes(
+    [
+      "900\t$1\t@2\t%4\t10\t0\tbuild-box.example\tbuild-box\tacme-web\t1\t0\tzsh\tbuild-box.example\tzsh",
+      "900\t$1\t@2\t%5\t11\t0\tbuild-box.example\tbuild-box\tacme-web\t1\t1\tzsh\tBUILD-BOX\tclaude",
+      "900\t$1\t@2\t%6\t12\t0\tbuild-box.example\tbuild-box\tacme-web\t1\t2\tzsh\tFix checkout totals\tclaude",
+      "900\t$1\t@2\t%7\t13\t0\t\t\tacme-web\t1\t3\tzsh\tFix checkout totals\tclaude",
+    ].join("\n"),
+  );
+  assert.deepEqual(panes.get(10)?.[0].titles, []);
+  assert.deepEqual(panes.get(11)?.[0].titles, []);
+  assert.deepEqual(panes.get(12)?.[0].titles, ["Fix checkout totals"]);
+  assert.deepEqual(panes.get(13)?.[0].titles, ["Fix checkout totals"]);
 });
