@@ -52,7 +52,7 @@ export class Controller {
     this.lastClient = null;
     /** A clicked row, selected until focus follows. @type {{ key: string, until: number } | null} */
     this.pending = null;
-    /** The open waiting for its turn. @type {{ request: Request } | null} */
+    /** The open waiting for its turn. @type {{ request: Request, then?: () => void } | null} */
     this.request = null;
     /** The agents the last poll found outside Herdr's list. @type {Detected[]} */
     this.found = [];
@@ -126,12 +126,15 @@ export class Controller {
 
   /**
    * Opens a session (or a pane in it), or starts one when `request.session` is missing.
+   * `then` runs once this open has finished, worked or failed, when no other click waits: the
+   * popup closes itself there, not at the click, so closing doesn't stop the open half-way.
    * @param {Ui} ui
    * @param {Request} request
+   * @param {() => void} [then]
    */
-  open(ui, request) {
+  open(ui, request, then) {
     if (!request.session && (this.busy || this.request)) return;
-    this.request = { request };
+    this.request = { request, then };
     this.drain(ui);
   }
 
@@ -143,7 +146,7 @@ export class Controller {
     // click would open a second tab. The next poll tries again.
     const inHerdr = findClients(poller.clients, env.terminals(), env.panes()).length;
     if (waitForAttach(this.attachingUntil, inHerdr, this.now())) return;
-    const { request } = this.request;
+    const { request, then } = this.request;
     this.request = null;
     this.busy = true;
     ui.spawn(async (ui) => {
@@ -168,6 +171,7 @@ export class Controller {
         this.busy = false;
         this.nextPoll = this.now() + SOON_MS;
         ui.notify();
+        if (!this.request) then?.();
         this.drain(ui);
       }
     });

@@ -163,6 +163,30 @@ test("an open that fails lets the next one run and tells the person why", async 
   assert.equal(w.opened.length, 2);
 });
 
+test("an open's follow-up runs once it has finished, and only for the last waiting click", async () => {
+  const w = world();
+  const done = [];
+  w.controller.open(w.ui, { session: acme }, () => done.push("acme"));
+  w.controller.open(w.ui, { session: billing }, () => done.push("billing"));
+  w.opens[0].resolve({ client: "t1", host: null });
+  await settle();
+  assert.deepEqual(done, []);
+  w.opens[1].resolve({ client: "t1", host: null });
+  await settle();
+  assert.deepEqual(done, ["billing"]);
+});
+
+test("an open's follow-up runs after a failed open too, and never for an ignored new session", async () => {
+  const w = world();
+  const done = [];
+  w.controller.open(w.ui, { session: acme }, () => done.push("acme"));
+  w.controller.open(w.ui, {}, () => done.push("new"));
+  w.opens[0].reject(new Error("That tmux session has ended."));
+  await settle();
+  assert.deepEqual(done, ["acme"]);
+  assert.equal(w.opened.length, 1);
+});
+
 test("an open that started a tab waits for its client before the next click opens another", async () => {
   const w = world();
   w.controller.open(w.ui, { session: acme });
