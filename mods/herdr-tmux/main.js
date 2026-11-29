@@ -3,12 +3,15 @@
 //
 // Sessions: a click shows the session in a tmux client already running in a Herdr pane, or
 // opens a tab that attaches to it. That tab's space is the host: later sessions open there,
-// and the list names it. The terminal button (or the palette's "New tmux session here")
+// and the list names it. The terminal button (or `herdr-app do herdr-tmux.new-session`)
 // starts a session in the current folder. Windows and panes inside a session are tmux's.
 //
 // Detected agents: found by reading the process list (`ps`) and tmux's panes. A click on one
 // in tmux opens its pane; one in a Herdr pane focuses that pane; one in another terminal app
 // shows its details, and on macOS can bring its Terminal or iTerm2 tab to the front.
+//
+// The palette's "tmux sessions" opens the same list as a popup, on every layout, Herdr's own
+// included (they dock no mods). A click there acts as in the block, then closes the popup.
 //
 // It reads command lines only to recognise agent programs, and never shows or keeps them. It
 // never closes or kills a session, a client or a process. macOS and Linux only: Windows has
@@ -21,6 +24,7 @@ import { v_flex, h_flex } from "gpui-base";
 import {
   agents,
   checking,
+  closeOverlay,
   exec,
   focused,
   home,
@@ -31,6 +35,7 @@ import {
   panes,
   props,
   run,
+  setShared,
   shared,
   spaces,
   terminals,
@@ -41,6 +46,8 @@ import { DetailsDialog } from "./details.js";
 import { Poller, polls, supported } from "./poll.js";
 import { Controller } from "./controller.js";
 import { groups, sessionsNote } from "./rows.js";
+import { mode } from "./mode.js";
+import { claimCommand, foldedSections, sharedStorage, toggleFold } from "./shared.js";
 
 /** @typedef {import("gpui-kit").Context} Context */
 /** @typedef {import("gpui-kit").AsyncContext} AsyncContext */
@@ -51,19 +58,10 @@ import { groups, sessionsNote } from "./rows.js";
 /** @typedef {import("./controller.js").Ui} Ui */
 /** @typedef {import("gpui-kit").Element} Element */
 
-/**
- * A list of strings kept in this mod's storage; empty when missing or unreadable.
- * @param {string} key
- * @returns {string[]}
- */
-function storedList(key) {
-  try {
-    const value = JSON.parse(localStorage.getItem(key) ?? "[]");
-    return Array.isArray(value) ? value.filter((v) => typeof v === "string") : [];
-  } catch {
-    return [];
-  }
-}
+// What the block and the popup share: Herdr's shared state, with this copy's old
+// localStorage read once for what it held before.
+const SHARED = { get: shared, set: setShared };
+const storage = sharedStorage(SHARED, localStorage);
 
 // Herdr's terminals, as the modules read them.
 const liveTerminals = () => /** @type {import("./controller.js").Terminal[]} */ (terminals());
@@ -117,12 +115,14 @@ export default class HerdrTmux extends View {
   // declarations (undefined until then) never wipe what init() sets.
   /** @type {DetailsDialog | null} set in a copy opened as an agent's details dialog */
   dialog;
+  /** Whether this copy is the popup the palette opens, which closes itself after a click. */
+  popup = false;
   /** @type {Controller} the polls, the opens and what they found */
   controller;
   /** @type {Poller} what tmux and ps said last */
   poller;
-  /** @type {Set<string>} folded sections */
-  folded;
+  /** This copy's id, to claim mod commands. */
+  copy = Math.random().toString(36).slice(2);
   /** @type {Map<string, Program>} Herdr's program table, for agent names and icons */
   catalog;
   catalogLoaded = false;
@@ -135,9 +135,10 @@ export default class HerdrTmux extends View {
    * @param {Context} cx
    */
   init(_props, cx) {
-    const agent = props()?.agentDetails;
-    this.dialog = agent ? new DetailsDialog(agent) : null;
+    const kind = mode(props());
+    this.dialog = kind === "details" ? new DetailsDialog(props().agentDetails) : null;
     if (this.dialog) return;
+    this.popup = kind === "popup";
     this.poller = new Poller(exec);
     this.controller = new Controller({
       poller: this.poller,
@@ -149,9 +150,8 @@ export default class HerdrTmux extends View {
       home,
       run,
       notify: (body) => notify({ title: "tmux", body, level: "error" }),
-      storage: localStorage,
+      storage,
     });
-    this.folded = new Set(storedList("folded"));
     const cached = /** @type {Record<string, Program[]> | null} */ (shared(KNOWN));
     this.catalog = new Map((cached?.[""] ?? []).map((p) => [p.key, p]));
     if (checking()) return;
@@ -161,12 +161,29 @@ export default class HerdrTmux extends View {
     // A failed check is not kept, so ask again until one answers.
     this.catalogRetry = cx.timer.every(30000, (cx) => this.loadCatalog(cx));
     this.loadCatalog(cx);
+    // Herdr sends a mod command to every shown copy, the block and the popup alike: the
+    // first to claim it acts, so one command starts one session.
     cx.spawn(async (cx) => {
       for (;;) {
         const command = await nextCommand();
-        if (command === "new-session" && supported(window()?.platform)) this.controller.open(ui(cx), {});
+        if (command !== "new-session" || !supported(window()?.platform)) continue;
+        if (claimCommand(SHARED, this.copy, Date.now())) this.controller.open(ui(cx), {});
       }
     });
+  }
+
+  /** The popup closes itself; the block stays. */
+  close() {
+    if (this.popup) closeOverlay(props().overlay);
+  }
+
+  /**
+   * Opens a session or starts one; the popup closes once that has finished.
+   * @param {Context} cx
+   * @param {import("./open.js").Request} request
+   */
+  open(cx, request) {
+    this.controller.open(ui(cx), request, () => this.close());
   }
 
   /** @param {Context | AsyncContext} cx */
@@ -197,12 +214,13 @@ export default class HerdrTmux extends View {
     if (row.kind !== "external") this.controller.hold(row.key);
     if (agent.tmux) {
       const t = agent.tmux;
-      this.controller.open(ui(cx), {
+      this.open(cx, {
         session: { id: t.session, server: t.server },
         target: { window: t.window, pane: t.pane },
       });
     } else if (agent.pane) {
       run("pane.focus", { pane: agent.pane });
+      this.close();
     } else {
       openOverlay({
         mod: MOD,
@@ -211,6 +229,7 @@ export default class HerdrTmux extends View {
         height: 220,
         props: { agentDetails: { name: row.program.name, location: row.groupName, pid: agent.pid, tty: agent.tty } },
       });
+      this.close();
     }
     cx.notify();
   }
@@ -220,10 +239,13 @@ export default class HerdrTmux extends View {
    * @param {Context} cx
    */
   fold(id, cx) {
-    if (this.folded.has(id)) this.folded.delete(id);
-    else this.folded.add(id);
-    localStorage.setItem("folded", JSON.stringify([...this.folded]));
+    toggleFold(storage, id);
     cx.notify();
+  }
+
+  /** The folded sections, as the block and the popup share them. */
+  get folded() {
+    return foldedSections(storage);
   }
 
   /**
@@ -283,6 +305,7 @@ export default class HerdrTmux extends View {
           .on_click((_e, cx) => {
             cx.stop_propagation();
             run("space.select", { id: host.id });
+            this.close();
           })
           .child(`in ${host.name}`)
       : null;
@@ -307,7 +330,7 @@ export default class HerdrTmux extends View {
           .tooltip(`Open ${session.name} in tmux`)
           .when(active, (el) => el.bg(t.selected))
           .when(!active, (el) => el.hover((s) => s.bg(t.hover)))
-          .on_click((_e, cx) => this.controller.open(ui(cx), { session }))
+          .on_click((_e, cx) => this.open(cx, { session }))
           .child(svg(`mods/${MOD}/terminal.svg`).size(14).flex_none().text_color(t.ansi6))
           .child(div().min_w(0).truncate().child(session.name)),
       );
@@ -399,7 +422,7 @@ export default class HerdrTmux extends View {
               workspaces.find((s) => s.active)?.machine ? "New tmux session on this computer" : "New tmux session here",
             )
             .hover((s) => s.bg(t.hover).text_color(t.foreground))
-            .on_click((_e, cx) => this.controller.open(ui(cx), {}))
+            .on_click((_e, cx) => this.open(cx, {}))
             .child(svg(`mods/${MOD}/terminal.svg`).size(14)),
         ),
       );
@@ -424,7 +447,7 @@ export default class HerdrTmux extends View {
     }
     return v_flex()
       .size_full()
-      .bg(t.chrome)
+      .bg(this.popup ? t.popover : t.chrome)
       .text_size(13)
       .child(header)
       .child(v_flex().id("tmux-list").flex_1().min_h(0).px(8).pb(14).overflow_y_scrollbar().children(body));

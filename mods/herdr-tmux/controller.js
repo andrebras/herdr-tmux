@@ -46,13 +46,11 @@ export class Controller {
     this.env = env;
     this.poller = env.poller;
     this.now = env.now ?? Date.now;
-    /** The space tmux opens in, kept across restarts. @type {string | null} */
-    this.host = env.storage.getItem("host");
     /** The Herdr terminal of the tmux client used last. @type {string | null} */
     this.lastClient = null;
     /** A clicked row, selected until focus follows. @type {{ key: string, until: number } | null} */
     this.pending = null;
-    /** The open waiting for its turn. @type {{ request: Request } | null} */
+    /** The open waiting for its turn. @type {{ request: Request, then?: () => void } | null} */
     this.request = null;
     /** The agents the last poll found outside Herdr's list. @type {Detected[]} */
     this.found = [];
@@ -126,12 +124,15 @@ export class Controller {
 
   /**
    * Opens a session (or a pane in it), or starts one when `request.session` is missing.
+   * `then` runs once this open has finished, worked or failed, when no other click waits: the
+   * popup closes itself there, not at the click, so closing doesn't stop the open half-way.
    * @param {Ui} ui
    * @param {Request} request
+   * @param {() => void} [then]
    */
-  open(ui, request) {
+  open(ui, request, then) {
     if (!request.session && (this.busy || this.request)) return;
-    this.request = { request };
+    this.request = { request, then };
     this.drain(ui);
   }
 
@@ -143,7 +144,7 @@ export class Controller {
     // click would open a second tab. The next poll tries again.
     const inHerdr = findClients(poller.clients, env.terminals(), env.panes()).length;
     if (waitForAttach(this.attachingUntil, inHerdr, this.now())) return;
-    const { request } = this.request;
+    const { request, then } = this.request;
     this.request = null;
     this.busy = true;
     ui.spawn(async (ui) => {
@@ -168,6 +169,7 @@ export class Controller {
         this.busy = false;
         this.nextPoll = this.now() + SOON_MS;
         ui.notify();
+        if (!this.request) then?.();
         this.drain(ui);
       }
     });
@@ -247,10 +249,18 @@ export class Controller {
     return resolveHost(spaces, pickClient(clients, current, spaces, this.lastClient), this.host);
   }
 
+  /**
+   * The space tmux opens in, kept across restarts. Read from storage each time, since another
+   * copy of the mod (the block or the popup) may have changed it.
+   * @returns {string | null}
+   */
+  get host() {
+    return this.env.storage.getItem("host");
+  }
+
   /** @param {string | null | undefined} host */
   remember(host) {
     if (!host || host === this.host) return;
-    this.host = host;
     this.env.storage.setItem("host", host);
   }
 }
