@@ -24,11 +24,13 @@ Open Herdr, then run this line in a terminal:
 curl -fsSL https://raw.githubusercontent.com/andrebras/herdr-tmux/v0.2.0/install.sh | sh
 ```
 
-Press Enter when it asks. It puts the mod in Herdr's folder and docks the tmux panel on the right of your window. Cmd-Shift-B (Ctrl-Alt-B on Linux) then hides and shows the panel.
+Press Enter when it asks. It puts the mod in Herdr's folder and docks the tmux panel on the right of your window. To hide and show the panel, type **Show or hide tmux panel** in the command palette, or use the collapse button at the top of the panel.
 
-Herdr's own layouts (Herdr, Terminals and Herdr 98) can't be changed. On one of those, the script first copies the layout as `herdr-tmux-layout` and switches to the copy. It asks before it changes anything you already have, such as a key you use. You can run it again at any time, for example to update the mod. From a copy of this repository, run `sh install.sh` instead. On Linux it needs Node.js.
+The script then offers a shortcut, Cmd-Shift-B (Ctrl-Alt-B on Linux). The answer is no unless you type y. The shortcut has a cost: it edits your `keys.json`, and Herdr stops adding its new default shortcuts to a `keys.json` that has been edited. If you say no, the script prints the line to add by hand later.
 
-The panel's name in the layout must stay `tmux`. Cmd-Shift-B and "Show or hide tmux panel" in the command palette look for that name. Without it, Herdr says "layout.toggle failed".
+Herdr's own layouts (Herdr, Terminals and Herdr 98) can't be changed. On one of those, the script first copies the layout as `herdr-tmux-layout` and switches to the copy. It asks before it changes anything you already have. You can run it again at any time, for example to update the mod. From a copy of this repository, run `sh install.sh` instead. On Linux it needs Node.js.
+
+The panel's name in the layout must stay `tmux`. "Show or hide tmux panel" and the shortcut look for that name. Without it, Herdr says "layout.toggle failed".
 
 Without the panel, type **tmux sessions** in the command palette. The list then opens as a popup, on any layout.
 
@@ -38,7 +40,7 @@ You can also give the coding agent you run in Herdr this line:
 Read ~/.config/herdr-app/AGENTS.md, then add this mod: https://github.com/andrebras/herdr-tmux
 ```
 
-**For agents:** do what the script does. If the layout on screen is one of Herdr's own, offer to copy it as `herdr-tmux-layout`. Make sure the layout has exactly one `herdr-tmux` block, with the id `tmux`: a direct child of the root row, 280 pixels wide, with no `props`. Rename a block Herdr added rather than adding a second one. Then merge this repository's `keys.json` into the person's; on Linux, use `ctrl-alt-b` in place of `cmd-shift-b`.
+**For agents:** do what the script does. If the layout on screen is one of Herdr's own, offer to copy it as `herdr-tmux-layout`. Make sure the layout has exactly one `herdr-tmux` block, with the id `tmux`: a direct child of the root row, 280 pixels wide, with no `props`. Rename a block Herdr added rather than adding a second one. Then ask whether to add the shortcut in this repository's `keys.json`, with no as the default, and explain that Herdr stops adding new default shortcuts to an edited `keys.json`. Merge it only after a yes; on Linux, use `ctrl-alt-b` in place of `cmd-shift-b`.
 
 If you set `HERDR_APP_HOME`, Herdr's folder is that one instead of `~/.config/herdr-app`. To remove herdr-tmux, delete its `mods/herdr-tmux` folder.
 
