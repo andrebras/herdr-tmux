@@ -42,7 +42,7 @@ import { detectedAgents, focusedTmux, selectedDetectedAgent } from "./discovery.
 import { DetailsDialog } from "./details.js";
 import { Poller, polls, supported } from "./poll.js";
 import { ATTACH_WAIT_MS, openSession, waitForAttach } from "./open.js";
-import { detectedRows, followFocus, groups, programFor, HOLD_MS } from "./rows.js";
+import { detectedRows, followFocus, groups, programFor, sessionsNote, HOLD_MS } from "./rows.js";
 
 /** @typedef {import("gpui-kit").Context} Context */
 /** @typedef {import("gpui-kit").AsyncContext} AsyncContext */
@@ -184,6 +184,7 @@ export default class HerdrTmux extends View {
         const drawn = JSON.stringify([
           this.poller.binary,
           this.poller.missing,
+          this.poller.failing,
           this.poller.sessions,
           this.poller.clients,
           active,
@@ -386,9 +387,9 @@ export default class HerdrTmux extends View {
       : null;
     const rows = [this.heading(t, "sessions", "Sessions", hostName)];
     if (this.folded.has("sessions")) return rows;
-    const { sessions } = this.poller;
-    if (!sessions.length) rows.push(this.note(t, "No tmux sessions. The terminal button above starts one."));
-    for (const session of sessions) {
+    const empty = sessionsNote(this.poller);
+    if (empty) rows.push(this.note(t, empty));
+    for (const session of this.poller.sessions) {
       const active = session.id === selected;
       rows.push(
         h_flex()

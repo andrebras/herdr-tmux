@@ -8,6 +8,7 @@ import {
   groups,
   liveTitle,
   programFor,
+  sessionsNote,
 } from "../mods/herdr-tmux/rows.js";
 
 const claude = { key: "claude", name: "Claude Code", icon: "icons/claude.svg", tint: false };
@@ -87,4 +88,15 @@ test("a clicked row is selected at once and stays so until focus follows or the 
   assert.deepEqual(followFocus(pending, "detected-agent-20", 1000), { pending: null, selected: "detected-agent-20" });
   assert.deepEqual(followFocus(pending, undefined, 3000), { pending: null, selected: undefined });
   assert.deepEqual(followFocus(null, "detected-agent-9", 0), { pending: null, selected: "detected-agent-9" });
+});
+
+test("the sessions note says tmux is loading, not answering, or has no sessions", () => {
+  const acme = { id: "$1", server: "900", socket: "/tmp/tmux-1000/default", name: "acme-web" };
+  assert.equal(sessionsNote({ failing: false, lastOutput: null, sessions: [] }), "Looking for tmux…");
+  assert.equal(sessionsNote({ failing: true, lastOutput: null, sessions: [] }), "tmux isn't answering. Trying again…");
+  assert.equal(
+    sessionsNote({ failing: false, lastOutput: "", sessions: [] }),
+    "No tmux sessions. The terminal button above starts one.",
+  );
+  assert.equal(sessionsNote({ failing: false, lastOutput: "session", sessions: [acme] }), null);
 });
