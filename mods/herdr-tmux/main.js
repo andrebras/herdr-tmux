@@ -3,7 +3,7 @@
 //
 // Sessions: a click shows the session in a tmux client already running in a Herdr pane, or
 // opens a tab that attaches to it. That tab's space is the host: later sessions open there,
-// and the list names it. The terminal button (or the palette's "New tmux session here")
+// and the list names it. The terminal button (or `herdr-app do herdr-tmux.new-session`)
 // starts a session in the current folder. Windows and panes inside a session are tmux's.
 //
 // Detected agents: found by reading the process list (`ps`) and tmux's panes. A click on one
@@ -121,7 +121,7 @@ export default class HerdrTmux extends View {
   controller;
   /** @type {Poller} what tmux and ps said last */
   poller;
-  /** This copy's id, to claim palette commands. */
+  /** This copy's id, to claim mod commands. */
   copy = Math.random().toString(36).slice(2);
   /** @type {Map<string, Program>} Herdr's program table, for agent names and icons */
   catalog;
@@ -161,7 +161,7 @@ export default class HerdrTmux extends View {
     // A failed check is not kept, so ask again until one answers.
     this.catalogRetry = cx.timer.every(30000, (cx) => this.loadCatalog(cx));
     this.loadCatalog(cx);
-    // Herdr sends a palette command to every shown copy, the block and the popup alike: the
+    // Herdr sends a mod command to every shown copy, the block and the popup alike: the
     // first to claim it acts, so one command starts one session.
     cx.spawn(async (cx) => {
       for (;;) {
