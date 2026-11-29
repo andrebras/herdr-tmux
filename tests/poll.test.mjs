@@ -7,7 +7,7 @@ const ok = (stdout = "") => ({ code: 0, stdout, stderr: "" });
 const POLL_OUTPUT = [
   `session\t$0\t900\t${SOCKET}\tacme-web`,
   "client\t55\t$0\t/dev/ttys004",
-  "900\t$0\t@1\t%4\t61\t0\tacme-web\t1\t0\tReview\t\tzsh",
+  "900\t$0\t@1\t%4\t61\t0\tbuild-box.example\tbuild-box\tacme-web\t1\t0\tReview\t\tzsh",
   "client\t55\t900\t$0\t%4\t@1",
 ].join("\n");
 
@@ -90,7 +90,7 @@ test("an action that needs a fresh answer gets the error", async () => {
 });
 
 test("processes are read again only when a program changes, or after 30 seconds", async () => {
-  let panes = "900\t$0\t@1\t%4\t61\t0\tProject\t1\t0\tReview\t\tzsh";
+  let panes = "900\t$0\t@1\t%4\t61\t0\tbuild-box.example\tbuild-box\tProject\t1\t0\tReview\t\tzsh";
   const { poller, calls } = fake((command) =>
     command === "/bin/sh" ? ok("/usr/bin/tmux") : ok(command === "ps" ? "" : panes),
   );

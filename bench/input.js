@@ -20,6 +20,8 @@ export function benchInput() {
           `%${i}`,
           pid,
           "0",
+          "build-box.example",
+          "build-box",
           `session-${session}`,
           "1",
           String(i % 4),
