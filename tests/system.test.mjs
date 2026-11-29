@@ -5,7 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, realpathSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { hostname, tmpdir } from "node:os";
 import { join } from "node:path";
 import { PS_ARGS, parseTmuxPanes, paneCommands } from "../mods/herdr-tmux/discovery.js";
 import { POLL_ARGS } from "../mods/herdr-tmux/poll.js";
@@ -41,6 +41,10 @@ test(
       assert.deepEqual(clients, []);
       const panes = [...parseTmuxPanes(out).values()].flat();
       assert.deepEqual(panes.map((p) => p.label).sort(), ["acme-web", "billing-api"]);
+      // tmux titles a new pane with the computer's name: it must never show as a title.
+      const host = hostname().toLowerCase();
+      const short = host.split(".")[0];
+      for (const p of panes) assert.ok(!p.titles.some((t) => [host, short].includes(t.toLowerCase())), p.titles.join());
       assert.equal(paneCommands(out).split(" ").length, 2);
     } finally {
       spawnSync("tmux", ["-S", join(dir, `tmux-${process.getuid?.() ?? 0}`, "default"), "kill-server"], { env });

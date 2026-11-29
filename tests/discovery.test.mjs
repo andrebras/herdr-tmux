@@ -159,3 +159,18 @@ test("pane programs change the signature, and client lines don't", () => {
   assert.equal(paneCommands(panes + "\nclient\t55\t900\t$0\t%4\t@1\nsession\t$0\t900\t/s\tx"), "61:zsh");
   assert.notEqual(paneCommands(panes.replace(/zsh$/, "claude")), paneCommands(panes));
 });
+
+test("a pane titled with the computer's name keeps no title, and a real title still shows", () => {
+  const panes = parseTmuxPanes(
+    [
+      "900\t$1\t@2\t%4\t10\t0\tbuild-box.example\tbuild-box\tacme-web\t1\t0\tzsh\tbuild-box.example\tzsh",
+      "900\t$1\t@2\t%5\t11\t0\tbuild-box.example\tbuild-box\tacme-web\t1\t1\tzsh\tBUILD-BOX\tclaude",
+      "900\t$1\t@2\t%6\t12\t0\tbuild-box.example\tbuild-box\tacme-web\t1\t2\tzsh\tFix checkout totals\tclaude",
+      "900\t$1\t@2\t%7\t13\t0\t\t\tacme-web\t1\t3\tzsh\tFix checkout totals\tclaude",
+    ].join("\n"),
+  );
+  assert.deepEqual(panes.get(10)?.[0].titles, []);
+  assert.deepEqual(panes.get(11)?.[0].titles, []);
+  assert.deepEqual(panes.get(12)?.[0].titles, ["Fix checkout totals"]);
+  assert.deepEqual(panes.get(13)?.[0].titles, ["Fix checkout totals"]);
+});
