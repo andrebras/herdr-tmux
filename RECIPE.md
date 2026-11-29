@@ -38,7 +38,7 @@ A block, and a popup the command palette opens, that list the local tmux server'
 
 ## Built from
 
-- **Mod:** `mods/herdr-tmux/` with `mod.json`: `place: "right"`, `size: 280`, `title: "tmux"`, `overlay: {kind: "dialog", width: 360, height: 480}` (what `mod.open` opens), and one palette entry: "tmux sessions" (`mod.open` with `{name: "herdr-tmux"}`, words `tmux sessions agents`). No layout and no keys.
+- **Mod:** `mods/herdr-tmux/` with `mod.json`: `place: "right"`, `size: 280`, `title: "tmux"`, `overlay: {kind: "dialog", width: 360, height: 480}` (what `mod.open` opens), and one palette entry: "tmux sessions" (`mod.open` with `{name: "herdr-tmux"}`, words `tmux sessions agents`). No layout of its own. Beside `mods/`, a `keys.json` with the key it expects, `{"global": {"cmd-shift-b": "layout.toggle:tmux"}}`, and `install.sh`, which installs the mod, docks the block as `tmux` and binds that key (`ctrl-alt-b` on Linux, where `ctrl-shift-b` is the sidebar's).
 - **Files:** `main.js` (the view and what talks to Herdr) and modules that import nothing from Herdr: `tmux.js` (session and client parsing, picking a client and the host, the tmux commands), `discovery.js` (`ps` and tmux pane parsing, agent recognition, selection), `poll.js` (the `Poller`: one tmux call, when to run `ps`, retries), `controller.js` (one poll or open at a time, the open queue, when to redraw, and the host, selection and agent rows the view draws), `open.js` (`openSession`: the whole open and new-session flow, with Herdr's functions passed in), `rows.js` (row text, groups, the click hold), `external.js` (the macOS reveal script), `shared.js` (the host and folds in shared state, the old `localStorage` read, and the command claim) and `mode.js` (whether a copy is the block, the popup or a details dialog, from its props). `details.js` draws the details dialog. Icons: `terminal.svg`, `chevron-down.svg` and `chevron-right.svg`.
 - **Herdr functions:** `agents`, `checking`, `closeOverlay` (the popup and the dialog close themselves), `exec`, `focused`, `home`, `knownAgents`, `nextCommand`, `notify`, `openOverlay`, `panes`, `props`, `run`, `shared` (`new-menu.agents`, the New menu's last agent list, for names before `knownAgents` answers; and this mod's `herdr-tmux.*` keys), `setShared`, `spaces`, `terminals`, `theme`, `window`.
 - **Commands:** `pane.focus {pane}`, `tab.new`, `space.new`, `space.select {id}`.
@@ -48,6 +48,8 @@ A block, and a popup the command palette opens, that list the local tmux server'
 ## Watch out
 
 - Herdr's own layouts are read-only and get no docked mods: the block appears only on a personal layout; the palette's popup works everywhere. Herdr docks a mod the first time it scans its folder on such a layout; a mod copied while a shipped layout showed docks at the next scan (any save in the mod's folder).
+- Installing it (an agent, or `install.sh`): on one of Herdr's own layouts, offer to copy it as `herdr-tmux-layout` (`layout.clone`, which switches to the copy). The layout then needs exactly one `herdr-tmux` block with the id `tmux`, a direct child of the root row, `size: {px: 280}`, no `props` and no `min` above 44: rename a block Herdr docked rather than adding a second. Merge the repository's `keys.json` into the person's, asking before replacing a key they use. `layout.toggle:tmux` fails ("layout.toggle failed") without a node of that id.
+- `install.sh` edits the layout file and `keys.json` as JSON, with node or, on macOS, `osascript -l JavaScript`: stock macOS has no jq and its `python3` may be a stub. It never writes a `keys.json` that doesn't exist, since Herdr writes its default keys only when the file is missing.
 - Only processes with a terminal are kept from `ps`. In Herdr's engine, making an object for each of 2,000 processes takes longer than a frame, and no agent, shell or tmux client lacks a terminal.
 - tmux's answer is compared with the last one, and parsed only when it changed.
 - The pane format's fields are tab-separated and the session name is in the middle: split on tabs, never spaces. Session names may contain tabs: in the session lines the name is the rest of the line.
@@ -69,6 +71,8 @@ A block, and a popup the command palette opens, that list the local tmux server'
 ## Done when
 
 - `herdr-app check mods/herdr-tmux` passes.
+- With Herdr open on its own "main" layout, `install.sh` and one Enter leave the window on `herdr-tmux-layout` with the block on the right, and Cmd-Shift-B hides and shows it.
+- Running `install.sh` again changes nothing but the mod's files, and only after a yes.
 - On a personal layout the block appears on the right; on Windows it shows only its note.
 - On Herdr's own layout, "tmux sessions" in the palette opens the popup with the same sessions and agents; Escape closes it.
 - A click on a session in the popup shows it and closes the popup; the block, when shown, keeps working.
