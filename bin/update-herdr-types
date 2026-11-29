@@ -1,0 +1,95 @@
+#!/bin/sh
+# Writes the type files of one official Herdr release into types/herdr-<version>/, the copy
+# bin/typecheck-herdr checks main.js against on every computer, GitHub's CI included.
+#
+#   bin/update-herdr-types <version> [sha256]
+#
+# It downloads that release's archive for this computer from releases.herdr.dev, checks its
+# sha256 (the one given, or the one in that release's manifest.json), and runs the
+# downloaded binary's `types` command, which writes gpui-kit.d.ts and never opens a window.
+# It runs with a temporary home, so nothing touches an installed Herdr. herdr.d.ts is built
+# into the binary rather than written by `types`, so it comes from upstream's source at the
+# release's tag, and the script checks the binary holds exactly that text. Tested on macOS
+# on Apple silicon; Linux follows Herdr's own install.sh but is untested.
+set -eu
+cd "$(dirname "$0")/.."
+
+fail() { echo "update-herdr-types: $*" >&2; exit 1; }
+[ $# -ge 1 ] && [ $# -le 2 ] || fail "usage: bin/update-herdr-types <version> [sha256]"
+version=$1
+want=${2:-}
+case $version in '' | *[!0-9.]*) fail "not a version: $version" ;; esac
+releases=https://releases.herdr.dev
+source=https://github.com/herdrdev/herdr-app
+
+case "$(uname -s)-$(uname -m)" in
+  Darwin-arm64) target=macos-aarch64 app=Herdr.app/Contents/MacOS/Herdr ;;
+  Linux-x86_64) target=linux-x86_64 app=herdr-app/herdr-app ;;
+  Linux-aarch64) target=linux-aarch64 app=herdr-app/herdr-app ;;
+  *) fail "no Herdr build for $(uname -s) $(uname -m)" ;;
+esac
+
+sha256() {
+  if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1" | cut -d' ' -f1
+  else shasum -a 256 "$1" | cut -d' ' -f1; fi
+}
+
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+mkdir "$tmp/download" "$tmp/home" "$tmp/out"
+
+url="$releases/app/$version/herdr-app-$target.tar.gz"
+if [ -z "$want" ]; then
+  curl -fsSL "$releases/app/$version/manifest.json" -o "$tmp/manifest.json" || fail "no manifest for Herdr $version"
+  want=$(tr -d '\n ' <"$tmp/manifest.json" | sed -n "s/.*\"$target\":{\([^}]*\)}.*/\1/p" |
+    sed -n 's/.*"sha256":"\([0-9a-f]*\)".*/\1/p')
+  [ -n "$want" ] || fail "no $target build in Herdr $version's manifest"
+fi
+curl -fsSL "$url" -o "$tmp/download/app.tar.gz" || fail "download failed: $url"
+[ "$(sha256 "$tmp/download/app.tar.gz")" = "$want" ] || fail "checksum mismatch for $url"
+tar -xzf "$tmp/download/app.tar.gz" -C "$tmp/download"
+
+env -i PATH=/usr/bin:/bin HOME="$tmp/home" HERDR_APP_HOME="$tmp/home/herdr-app" TMPDIR="$tmp/home" \
+  "$tmp/download/$app" types "$tmp/out" || fail "the types command failed"
+[ -s "$tmp/out/gpui-kit.d.ts" ] || fail "the types command wrote no gpui-kit.d.ts"
+
+commit=$(git ls-remote "$source" "refs/tags/v$version" | cut -f1)
+[ -n "$commit" ] || fail "no tag v$version in $source"
+curl -fsSL "https://raw.githubusercontent.com/herdrdev/herdr-app/$commit/defaults/herdr.d.ts" -o "$tmp/herdr.d.ts" ||
+  fail "cannot fetch herdr.d.ts at $commit"
+if [ -f "$tmp/out/herdr.d.ts" ]; then
+  cmp -s "$tmp/out/herdr.d.ts" "$tmp/herdr.d.ts" ||
+    echo "The binary wrote a herdr.d.ts that differs from upstream's; using the binary's." >&2
+  cp "$tmp/out/herdr.d.ts" "$tmp/herdr.d.ts"
+else
+  node -e 'const fs = process.getBuiltinModule("fs");
+    process.exit(fs.readFileSync(process.argv[1]).includes(fs.readFileSync(process.argv[2])) ? 0 : 1);' \
+    "$tmp/download/$app" "$tmp/herdr.d.ts" || fail "the binary doesn't hold upstream's herdr.d.ts at $commit"
+fi
+
+dir="types/herdr-$version"
+mkdir -p "$tmp/new"
+cp "$tmp/out/gpui-kit.d.ts" "$tmp/herdr.d.ts" "$tmp/new/"
+cat >"$tmp/new/README.md" <<EOF
+# Herdr $version type files
+
+The type files of the official Herdr $version release. \`bin/typecheck-herdr\` type-checks \`mods/herdr-tmux/main.js\` against them on every computer, GitHub's CI (continuous integration) included, where Herdr isn't installed.
+
+Do not edit these files. To refresh them, or to add another version, run \`bin/update-herdr-types <version>\`.
+
+## Where they came from
+
+- \`gpui-kit.d.ts\`: written by the release's own binary with \`herdr-app types <empty folder>\`, run with a temporary home. Herdr generates this file; it isn't in Herdr's source.
+- \`herdr.d.ts\`: \`defaults/herdr.d.ts\` in Herdr's source at tag \`v$version\`, commit \`$commit\`. The binary has this file built in rather than writing it with \`types\`; the script checked that the binary holds exactly this text.
+- Archive: $url
+- sha256 (a fingerprint of the archive's bytes): \`$want\`. It matches the release's \`manifest.json\` on the same server, so it proves the download is complete and unchanged, not who made it.
+
+## Licence
+
+Herdr (https://github.com/herdrdev/herdr-app) and the gpui-kit it vendors are licensed under the Apache License 2.0. These files are copied unchanged from that project.
+EOF
+
+rm -rf "$dir"
+mkdir -p types
+mv "$tmp/new" "$dir"
+echo "Wrote $dir. If this is a new version, point bin/typecheck-herdr's pinned folder at it."
