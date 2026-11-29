@@ -47,7 +47,7 @@ import { Poller, polls, supported } from "./poll.js";
 import { Controller } from "./controller.js";
 import { groups, sessionsNote } from "./rows.js";
 import { mode } from "./mode.js";
-import { foldedSections, sharedStorage, toggleFold } from "./shared.js";
+import { claimCommand, foldedSections, sharedStorage, toggleFold } from "./shared.js";
 
 /** @typedef {import("gpui-kit").Context} Context */
 /** @typedef {import("gpui-kit").AsyncContext} AsyncContext */
@@ -121,6 +121,8 @@ export default class HerdrTmux extends View {
   controller;
   /** @type {Poller} what tmux and ps said last */
   poller;
+  /** This copy's id, to claim palette commands. */
+  copy = Math.random().toString(36).slice(2);
   /** @type {Map<string, Program>} Herdr's program table, for agent names and icons */
   catalog;
   catalogLoaded = false;
@@ -159,13 +161,13 @@ export default class HerdrTmux extends View {
     // A failed check is not kept, so ask again until one answers.
     this.catalogRetry = cx.timer.every(30000, (cx) => this.loadCatalog(cx));
     this.loadCatalog(cx);
-    // Herdr sends a palette command to every shown copy: only the block acts on it, so the
-    // block and the popup never both start a session.
-    if (this.popup) return;
+    // Herdr sends a palette command to every shown copy, the block and the popup alike: the
+    // first to claim it acts, so one command starts one session.
     cx.spawn(async (cx) => {
       for (;;) {
         const command = await nextCommand();
-        if (command === "new-session" && supported(window()?.platform)) this.controller.open(ui(cx), {});
+        if (command !== "new-session" || !supported(window()?.platform)) continue;
+        if (claimCommand(SHARED, this.copy, Date.now())) this.controller.open(ui(cx), {});
       }
     });
   }
