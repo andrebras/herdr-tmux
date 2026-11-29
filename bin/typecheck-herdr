@@ -1,16 +1,36 @@
 #!/bin/sh
-# Type-checks main.js against the type files Herdr writes into its folder on every start
-# (see tsconfig.herdr.json). HERDR_TYPES names another folder holding gpui-kit.d.ts and
-# herdr.d.ts, such as one with herdr.d.ts from upstream Herdr's source. Where Herdr isn't
-# installed, as on GitHub's CI, it says so and skips the check, so it never fails there for a
-# missing file.
+# Type-checks main.js, and the modules it imports, against Herdr's type files (see
+# tsconfig.herdr.json), once per set of files:
+#   1. Always: the pinned copy of an official Herdr release in types/, so the check runs on
+#      every computer, GitHub's CI included. bin/update-herdr-types refreshes it.
+#   2. Also, when they're there and differ from the pinned copy: the files your installed
+#      Herdr writes into its folder on every start, or the folder HERDR_TYPES names (holding
+#      gpui-kit.d.ts and herdr.d.ts).
+# Each set is copied into .herdr-types/ in turn, which tsconfig.herdr.json reads. It names
+# each set it checked and each one that failed, and fails if any did.
 set -eu
 cd "$(dirname "$0")/.."
-app="${HERDR_TYPES:-${HERDR_APP_HOME:-$HOME/.config/herdr-app}}"
-if [ ! -f "$app/gpui-kit.d.ts" ] || [ ! -f "$app/herdr.d.ts" ]; then
-  echo "Herdr's type files aren't in $app: skipped type-checking main.js." >&2
-  exit 0
+pinned=types/herdr-0.1.18
+installed="${HERDR_TYPES:-${HERDR_APP_HOME:-$HOME/.config/herdr-app}}"
+
+failed=0
+check() {
+  mkdir -p .herdr-types
+  cp -f "$1/gpui-kit.d.ts" "$1/herdr.d.ts" .herdr-types/
+  if npx --no-install tsc -p tsconfig.herdr.json; then
+    echo "main.js type-checked against $1: passed."
+  else
+    echo "main.js type-check against $1: FAILED." >&2
+    failed=1
+  fi
+}
+
+check "$pinned"
+if [ ! -f "$installed/gpui-kit.d.ts" ] || [ ! -f "$installed/herdr.d.ts" ]; then
+  echo "No Herdr type files in $installed: checked main.js against $pinned only."
+elif cmp -s "$installed/gpui-kit.d.ts" "$pinned/gpui-kit.d.ts" && cmp -s "$installed/herdr.d.ts" "$pinned/herdr.d.ts"; then
+  echo "The type files in $installed are the same as $pinned."
+else
+  check "$installed"
 fi
-mkdir -p .herdr-types
-cp -f "$app/gpui-kit.d.ts" "$app/herdr.d.ts" .herdr-types/
-npx --no-install tsc -p tsconfig.herdr.json
+exit "$failed"
