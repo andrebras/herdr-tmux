@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-11-29
+
+The first release.
+
 ### Added
 
 - A list of the local tmux server's sessions. A click shows a session in the tmux client already in a Herdr pane, or in a new tab that attaches to it, in the space that hosts tmux.
@@ -21,3 +25,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - The computer's name, tmux's default pane title, is never shown as an agent's title.
 - Control characters are removed from session names, window names and pane titles before they are shown.
+
+[Unreleased]: https://github.com/andrebras/herdr-tmux/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/andrebras/herdr-tmux/releases/tag/v0.1.0
