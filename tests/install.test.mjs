@@ -120,26 +120,48 @@ const read = (ctx, file) => JSON.parse(readFileSync(join(ctx.home, file), "utf8"
 const panels = (n) => [...(n.content?.mod === "herdr-tmux" ? [n] : []), ...(n.children ?? []).flatMap(panels)];
 const clean = (ctx) => rmSync(ctx.dir, { recursive: true, force: true });
 
-test("on Herdr's own layout, yes copies it, docks the panel, installs the mod and binds the key", { skip }, () => {
-  const ctx = setup();
-  try {
-    const run = install(ctx, ["y"]);
-    assert.equal(run.status, 0, run.stderr);
-    assert.deepEqual(run.does, [["layout.clone", '{"name":"main","as":"herdr-tmux-layout"}']]);
-    const tree = read(ctx, "layouts/herdr-tmux-layout.json");
-    assert.deepEqual(tree.children.at(-1), PANEL);
-    assert.equal(panels(tree).length, 1);
-    assert.equal(tree.titlebar, "none");
-    assert.deepEqual(read(ctx, "layouts/main.json"), MAIN);
-    assert.ok(existsSync(join(ctx.home, "mods", "herdr-tmux", "main.js")));
-    assert.ok(run.calls.some((c) => c[0] === "check" && c[1] === join(ctx.home, "mods", "herdr-tmux")));
-    assert.deepEqual(read(ctx, "keys.json"), {
-      ...KEYS,
-      global: { ...KEYS.global, [key]: "layout.toggle:tmux" },
-    });
-    assert.match(run.stdout, new RegExp(`${keyName} hides and shows the panel; type 'tmux sessions' in the palette`));
-  } finally {
-    clean(ctx);
+test(
+  "on Herdr's own layout, yes copies it, docks the panel and installs the mod; a second yes binds the key",
+  { skip },
+  () => {
+    const ctx = setup();
+    try {
+      const run = install(ctx, ["y", "y"]);
+      assert.equal(run.status, 0, run.stderr);
+      assert.deepEqual(run.does, [["layout.clone", '{"name":"main","as":"herdr-tmux-layout"}']]);
+      const tree = read(ctx, "layouts/herdr-tmux-layout.json");
+      assert.deepEqual(tree.children.at(-1), PANEL);
+      assert.equal(panels(tree).length, 1);
+      assert.equal(tree.titlebar, "none");
+      assert.deepEqual(read(ctx, "layouts/main.json"), MAIN);
+      assert.ok(existsSync(join(ctx.home, "mods", "herdr-tmux", "main.js")));
+      assert.ok(run.calls.some((c) => c[0] === "check" && c[1] === join(ctx.home, "mods", "herdr-tmux")));
+      assert.deepEqual(read(ctx, "keys.json"), {
+        ...KEYS,
+        global: { ...KEYS.global, [key]: "layout.toggle:tmux" },
+      });
+      assert.match(run.stdout, /This edits your keys\.json, and Herdr stops adding its new default shortcuts/);
+      assert.match(run.stdout, new RegExp(`${keyName} hides and shows the panel; type 'tmux sessions' in the palette`));
+    } finally {
+      clean(ctx);
+    }
+  },
+);
+
+test("the shortcut is offered with No as the default, and a no says how to add it by hand", { skip }, () => {
+  for (const answers of [["y"], ["y", "n"]]) {
+    const ctx = setup();
+    try {
+      const run = install(ctx, answers);
+      assert.equal(run.status, 0, run.stderr);
+      assert.match(run.stdout, new RegExp(`Add ${keyName} to hide and show the panel\\?.*\\[y/N\\]`));
+      assert.deepEqual(read(ctx, "keys.json"), KEYS);
+      assert.match(run.stdout, new RegExp(`put "${key}": "layout.toggle:tmux" in the "global" part of`));
+      assert.match(run.stdout, /Type 'Show or hide tmux panel' in the palette, or use the panel's collapse button/);
+      assert.deepEqual(read(ctx, "layouts/herdr-tmux-layout.json").children.at(-1), PANEL);
+    } finally {
+      clean(ctx);
+    }
   }
 });
 
@@ -197,7 +219,7 @@ test("a personal layout with a panel Herdr docked gets it named tmux, never a se
   ]) {
     const ctx = setup({ shown: "mine", layouts: { mine } });
     try {
-      const run = install(ctx, [answer]);
+      const run = install(ctx, [answer, answer]);
       assert.equal(run.status, 0, run.stderr);
       assert.match(run.stdout, /Name it "tmux"/);
       const tree = read(ctx, "layouts/mine.json");
@@ -284,7 +306,7 @@ test("a key that does something else is replaced only after a yes", { skip }, ()
 test("a second run changes nothing and asks only about replacing the mod", { skip }, () => {
   const ctx = setup();
   try {
-    assert.equal(install(ctx, ["y"]).status, 0);
+    assert.equal(install(ctx, ["y", "y"]).status, 0);
     const before = ["layouts/herdr-tmux-layout.json", "keys.json"].map((f) => readFileSync(join(ctx.home, f), "utf8"));
     const run = install(ctx, ["y"]);
     assert.equal(run.status, 0, run.stderr);
@@ -358,7 +380,7 @@ for (const [name, options, skipIt] of [
     const results = [{}, options].map((opts) => {
       const ctx = setup({ shown: "terminals", layouts: { terminals: TERMINALS } });
       try {
-        const run = install(ctx, ["y"], opts);
+        const run = install(ctx, ["y", "y"], opts);
         assert.equal(run.status, 0, run.stderr);
         return ["layouts/herdr-tmux-layout.json", "keys.json"].map((f) => readFileSync(join(ctx.home, f), "utf8"));
       } finally {
