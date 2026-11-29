@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- A button in the panel's header collapses it to a narrow strip of icons, one per session and detected agent, like Herdr's own sidebar. The button at the top of the strip expands it back. Dragging the panel narrow shows the strip too.
+- "Show or hide tmux panel" in the command palette hides or shows the docked panel. It needs the panel's layout node to be named `tmux`.
+
 ## [0.1.0] - 2026-11-29
 
 The first release.
