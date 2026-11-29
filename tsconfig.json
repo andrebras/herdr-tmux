@@ -1,5 +1,5 @@
 {
-  "// why": "Type-checks the modules that know nothing about Herdr, so it runs everywhere, GitHub's CI included. main.js needs the type files Herdr writes into its own folder, so tsconfig.herdr.json checks it where Herdr is installed (bin/typecheck-herdr).",
+  "// why": "Type-checks the modules that know nothing about Herdr. main.js, which uses Herdr, is checked by tsconfig.herdr.json against the pinned Herdr type files in types/ (bin/typecheck-herdr), on GitHub's CI too.",
   "compilerOptions": {
     "target": "ES2022",
     "module": "ES2022",
