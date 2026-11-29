@@ -45,10 +45,14 @@ export class DetailsDialog {
             closeOverlay(props().overlay);
             return;
           }
-          this.message =
-            result.code === 0
-              ? "No matching tab in that app."
-              : "macOS could not switch to that app. Allow Herdr under Automation in System Settings.";
+          const answer = result.stdout.trim();
+          if (result.code !== 0) {
+            this.message = "macOS could not switch to that app. Allow Herdr under Automation in System Settings.";
+          } else if (answer === "unavailable") {
+            this.message = `${app === "iterm" ? "iTerm2" : "Terminal"} isn't running.`;
+          } else {
+            this.message = "No matching tab in that app.";
+          }
         }
       } catch {
         this.message = "Could not open the terminal.";
