@@ -15,11 +15,6 @@
         "name": "herdr-tmux"
       },
       "words": "tmux sessions agents"
-    },
-    {
-      "title": "New tmux session here",
-      "command": "herdr-tmux.new-session",
-      "words": "tmux session terminal shell"
     }
   ]
 }
