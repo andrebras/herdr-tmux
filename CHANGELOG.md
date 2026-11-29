@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- `install.sh`: one line installs the mod, docks the tmux panel on the right of your layout (copying Herdr's own layout first, if it shows) and sets Cmd-Shift-B, or Ctrl-Alt-B on Linux, to hide and show it. It asks before changing anything you already have, and is safe to run again.
+- `keys.json` with that key, which agents merge when they install the mod.
+
 ## [0.1.0] - 2026-11-29
 
 The first release.
