@@ -110,6 +110,7 @@ Herdr's next and previous agent keys step only through Herdr's own agents list, 
 | Click an agent in a Herdr pane                | Focuses that pane                                                                          |
 | Click an agent in another terminal app        | Opens its details; on macOS, "Open in Terminal" or "Open in iTerm2" brings its tab forward |
 | Click the terminal button at the top          | Starts a session in the current folder, named after it (`acme-web`, then `acme-web-2`)     |
+| Click the collapse button at the top          | Folds the panel to a narrow strip of session and agent icons; its top button expands it    |
 | Click a section heading                       | Folds it, and it stays folded                                                              |
 | Type **tmux sessions** in the command palette | Opens the list as a popup. Escape or a click outside closes it.                            |
 
