@@ -10,7 +10,7 @@
 
 [Install](#install) · [What it reads and runs](#what-it-reads-and-runs) · [Changelog](CHANGELOG.md)
 
-![A Herdr window with the herdr-tmux list docked on the right, showing three tmux sessions (acme-web, billing-api, notes) and two detected agents (Fix checkout totals, Add invoice export). The tmux pane switches to billing-api and its row turns selected; tmux then jumps to the Fix checkout totals agent's session, window and pane, and that agent's row turns selected; the terminal button's action then starts a session named acme-web-2 after the current folder, which appears in the list and opens; finally the panel collapses to a strip of session and agent icons, and expands back to the list.](demo.gif)
+<img src="demo.gif" width="660" alt="A Herdr window with a terminal on the left and the herdr-tmux list docked on the right, showing three tmux sessions (acme-web, billing-api, notes) and two detected agents (Fix checkout totals, Add invoice export). A caption under the window names each step. 1, Click a session to show it: the terminal switches to billing-api and its row turns selected. 2, Jump to an agent's pane: the terminal shows the Fix checkout totals agent's pane in acme-web, and that agent's row turns selected. 3, Start a session in this folder: a session named acme-web-2 appears in the list and opens. 4, Collapse to a strip of icons: the list shrinks to a narrow strip of session and agent icons. 5, Expand it back: the full list returns.">
 
 </div>
 

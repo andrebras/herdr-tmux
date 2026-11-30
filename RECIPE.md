@@ -2,7 +2,7 @@
 
 A block, and a popup the command palette opens, that list the local tmux server's sessions and the coding agents running outside Herdr's own agents list: in tmux panes, in Herdr panes whose agent doesn't report its status, or in other terminal apps. A click on a session shows it in a tmux client inside Herdr, or opens a tab that attaches to it; a click on an agent goes to its pane. It never closes or kills anything. macOS and Linux only.
 
-![herdr-tmux](preview.png)
+<img src="preview.png" width="280" alt="The herdr-tmux block in Herdr's light theme. Its header reads tmux, with a terminal button and a collapse button on the right. Below, the Sessions in Work section lists acme-web (selected), billing-api and notes, and the Detected agents section lists Fix checkout totals under acme-web (selected) and Add invoice export under billing-api.">
 
 ## What you see
 
