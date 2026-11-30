@@ -61,3 +61,21 @@ export function sessionColors(storage, names) {
   if (text !== JSON.stringify(stored)) storage.setItem("colors", text);
   return kept;
 }
+
+/**
+ * The light circle behind a detected agent's icon on the strip, as the rail of this Herdr
+ * build's `agents` mod tints it: its group's avatar colour at a third opacity (`55`). An agent
+ * in tmux takes its session's colour; one in a Herdr pane its space's (Herdr's shared
+ * `space.colors`); one in another terminal app has none (null).
+ * @param {{ kind: string, group: string, groupName: string }} row
+ * @param {Record<string, string>} sessions each listed session's colour, by name
+ * @param {unknown} spaces Herdr's `space.colors`: a colour name or `#rrggbb` by space id
+ * @returns {string | null}
+ */
+export function agentTint(row, sessions, spaces) {
+  const colors = spaces && typeof spaces === "object" ? /** @type {Record<string, unknown>} */ (spaces) : {};
+  const color = row.kind === "tmux" ? sessions[row.groupName] : row.kind === "pane" ? colors[row.group] : undefined;
+  if (typeof color !== "string") return null;
+  const hex = MARK[color] ?? color;
+  return /^#[0-9a-f]{6}$/i.test(hex) ? `${hex}55` : null;
+}
