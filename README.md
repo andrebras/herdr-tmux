@@ -93,16 +93,6 @@ Herdr's folder is `~/.config/herdr-app`. If you set `HERDR_APP_HOME`, it is that
 
 ## Using it
 
-<img align="right" width="280" alt="The herdr-tmux list: a Sessions section with three tmux sessions, acme-web selected; below, Detected agents grouped by session, each with its program's icon, its pane title (Fix checkout totals, Add invoice export) and its window and pane position." src="preview.png">
-
-The highlighted session is the one your tmux pane shows. The highlighted agent is the one in the focused tmux pane.
-
-The space that holds your tmux tab is named next to Sessions, as in "in Work". New tmux tabs open there, and a click on the name shows that space.
-
-Herdr's next and previous agent keys step only through Herdr's own agents list, so detected agents are reached by clicking.
-
-<br clear="right">
-
 | Do this                                       | And it                                                                                     |
 | --------------------------------------------- | ------------------------------------------------------------------------------------------ |
 | Click a session                               | Shows it in the tmux pane you have open in Herdr, or opens a new tab attached to it        |
@@ -113,6 +103,12 @@ Herdr's next and previous agent keys step only through Herdr's own agents list, 
 | Click the collapse button at the top          | Folds the panel to a narrow strip of session and agent icons; its top button expands it    |
 | Click a section heading                       | Folds it, and it stays folded                                                              |
 | Type **tmux sessions** in the command palette | Opens the list as a popup. Escape or a click outside closes it.                            |
+
+Good to know:
+
+- The highlighted session is the one your tmux pane shows. The highlighted agent is the one in the focused tmux pane.
+- The space that holds your tmux tab is named next to Sessions, as in "in Work". New tmux tabs open there, and a click on the name shows that space.
+- Herdr's next and previous agent keys step only through Herdr's own agents list, so detected agents are reached by clicking.
 
 ## What it reads and runs
 
