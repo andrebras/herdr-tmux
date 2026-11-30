@@ -10,6 +10,10 @@
 // in tmux opens its pane; one in a Herdr pane focuses that pane; one in another terminal app
 // shows its details, and on macOS can bring its Terminal or iTerm2 tab to the front.
 //
+// The block's collapse button folds it to a narrow strip of icons, as Herdr's own sidebar folds
+// to a rail; the strip goes by the block's width, so dragging it narrow shows the strip too.
+// The palette's "Show or hide tmux panel" runs Herdr's `layout.toggle` on the node `tmux`.
+//
 // The palette's "tmux sessions" opens the same list as a popup, on every layout, Herdr's own
 // included (they dock no mods). A click there acts as in the block, then closes the popup.
 //
@@ -29,6 +33,7 @@ import {
   focused,
   home,
   knownAgents,
+  layout,
   nextCommand,
   notify,
   openOverlay,
@@ -48,6 +53,8 @@ import { Controller } from "./controller.js";
 import { groups, sessionsNote } from "./rows.js";
 import { mode } from "./mode.js";
 import { claimCommand, foldedSections, sharedStorage, toggleFold } from "./shared.js";
+import { isStrip, panelBlock, toggleStrip } from "./strip.js";
+import { MARK, agentTint, avatarText, sessionColors } from "./avatar.js";
 
 /** @typedef {import("gpui-kit").Context} Context */
 /** @typedef {import("gpui-kit").AsyncContext} AsyncContext */
@@ -95,6 +102,7 @@ function palette() {
     raised: c("raised"),
     popover: c("popover"),
     chrome: c("chrome"),
+    border: c("border"),
     ansi6: c("ansi6"),
   };
 }
@@ -109,6 +117,15 @@ const isColor = (s) => s.startsWith("#");
 const MOD = "herdr-tmux";
 // Herdr's New menu keeps its last list of agents here, so names show before knownAgents answers.
 const KNOWN = "new-menu.agents";
+
+/**
+ * An agent's tooltip: program · group · title (when it isn't the program's name) · position.
+ * @param {Row} row
+ */
+const agentTip = (row) =>
+  [row.program.name, row.groupName, row.title !== row.program.name ? row.title : null, row.detail]
+    .filter(Boolean)
+    .join(" · ");
 
 export default class HerdrTmux extends View {
   // The fields init() sets. Herdr makes the view first and runs init() after, so these
@@ -339,6 +356,168 @@ export default class HerdrTmux extends View {
   }
 
   /**
+   * An agent program's 16px icon: tinted when it is a one-colour glyph. Null without one.
+   * @param {Palette} t
+   * @param {Program} p
+   */
+  programIcon(t, p) {
+    return p.icon ? (p.tint ? svg(p.icon).text_color(t.foreground) : image(p.icon)).size(16).flex_none() : null;
+  }
+
+  /**
+   * The button that folds the block to its strip, or unfolds it: Herdr's sidebar toggle.
+   * @param {Palette} t
+   * @param {import("./strip.js").Block} block
+   * @param {boolean} strip
+   */
+  stripButton(t, block, strip) {
+    return (
+      div()
+        .id("tmux-strip-toggle")
+        .size(26)
+        .flex_none()
+        .flex()
+        .items_center()
+        .justify_center()
+        .rounded(6)
+        .tooltip(strip ? "Expand tmux panel" : "Collapse tmux panel")
+        .text_color(t.dim)
+        // On the strip a plain grey icon, as the rail's controls; in the header a button.
+        .when(strip, (el) => el.hover((s) => s.text_color(t.foreground)))
+        .when(!strip, (el) => el.hover((s) => s.bg(t.hover).text_color(t.foreground)))
+        .on_click((_e, cx) => {
+          toggleStrip(block, storage, run);
+          cx.notify();
+        })
+        .child(svg(`mods/${MOD}/panel.svg`).size(15))
+    );
+  }
+
+  /**
+   * The strip: the toggle at the top, then one cell per session and per detected agent, drawn
+   * as this Herdr build's rail draws its spaces and agents (bigger than upstream Herdr's plain
+   * rail, by the owner's choice): cells 32 by 34, radius 7; a session's 22px avatar tile, an
+   * agent's icon in a 22px circle; the selected one filled `selected`, with a 3 by 16px bar on
+   * the strip's outer (right) edge. Folds and notes don't apply here.
+   * @param {Palette} t
+   * @param {import("./strip.js").Block} block
+   * @param {boolean} unsupported
+   * @param {string | undefined} selected the session a focused client shows
+   * @param {Row[]} found
+   */
+  strip(t, block, unsupported, selected, found) {
+    /**
+     * @param {string} id
+     * @param {boolean} active
+     * @param {string} tip
+     * @param {(cx: Context) => void} click
+     * @param {Element} badge the 22px tile or circle
+     */
+    const cell = (id, active, tip, click, badge) =>
+      h_flex()
+        .flex_none()
+        .justify_center()
+        .child(
+          h_flex()
+            .id(id)
+            .relative()
+            .w(32)
+            .h(34)
+            .rounded(7)
+            .flex_none()
+            .justify_center()
+            .items_center()
+            .cursor_pointer()
+            .tooltip(tip)
+            .when(active, (el) => el.bg(t.selected))
+            .when(!active, (el) => el.hover((s) => s.bg(t.hover)))
+            .on_click((_e, cx) => click(cx))
+            .when(active, (el) => el.child(div().absolute().right(0).top(9).w(3).h(16).rounded(2).bg(t.foreground)))
+            .child(h_flex().size(28).flex_none().items_center().justify_center().child(badge)),
+        );
+    /**
+     * A 22px avatar: a rounded square for a session, a circle for an agent.
+     * @param {string} fill
+     * @param {number} radius
+     */
+    const avatar = (fill, radius) =>
+      h_flex()
+        .size(22)
+        .flex_none()
+        .rounded(radius)
+        .bg(/** @type {Color} */ (fill))
+        .items_center()
+        .justify_center()
+        .text_size(11.5)
+        .font_bold()
+        .text_color("#ffffff");
+    const listed = unsupported || this.poller.missing ? [] : this.poller.sessions;
+    // With none listed (tmux not answered yet, or no sessions) the kept colours stay as they are.
+    const colors = listed.length
+      ? sessionColors(
+          storage,
+          listed.map((s) => s.name),
+        )
+      : {};
+    const sessions = listed.map((session) => {
+      const active = session.id === selected;
+      return cell(
+        `tmux-session-${session.id}`,
+        active,
+        session.name,
+        (cx) => this.open(cx, { session }),
+        avatar(MARK[colors[session.name]] ?? t.ansi6, 6)
+          .when(!active, (el) => el.opacity(0.78))
+          .child(avatarText(session.name)),
+      );
+    });
+    const spaceColors = shared("space.colors");
+    const agents = unsupported
+      ? []
+      : found.map((row) =>
+          cell(
+            row.key,
+            row.focused,
+            agentTip(row),
+            (cx) => this.activate(row, cx),
+            avatar(agentTint(row, colors, spaceColors) ?? t.raised, 11).child(
+              this.programIcon(t, row.program) ?? div().text_color(t.foreground).child(avatarText(row.program.name)),
+            ),
+          ),
+        );
+    return v_flex()
+      .id("tmux-root")
+      .size_full()
+      .bg(t.chrome)
+      .text_size(13)
+      .on_size_change((_size, cx) => cx.notify())
+      .child(
+        h_flex()
+          .h(31)
+          .flex_none()
+          .items_center()
+          .justify_center()
+          .text_color(t.dim)
+          .child(this.stripButton(t, block, true)),
+      )
+      .child(
+        v_flex()
+          .id("tmux-list")
+          .flex_1()
+          .min_h(0)
+          .pb(14)
+          .overflow_y_scrollbar()
+          .children([
+            ...sessions,
+            ...(sessions.length && agents.length
+              ? [h_flex().flex_none().justify_center().py(4).child(div().w(20).h(1).bg(t.border))]
+              : []),
+            ...agents,
+          ]),
+      );
+  }
+
+  /**
    * @param {Palette} t
    * @param {Row[]} found
    */
@@ -349,13 +528,7 @@ export default class HerdrTmux extends View {
     for (const group of groups(found)) {
       rows.push(div().px(23).pt(4).text_size(11).text_color(t.dim).truncate().child(group.name));
       for (const row of group.rows) {
-        const p = row.program;
-        const pic = p.icon
-          ? (p.tint ? svg(p.icon).text_color(t.foreground) : image(p.icon)).size(16).flex_none()
-          : null;
-        const tip = [p.name, row.groupName, row.title !== p.name ? row.title : null, row.detail]
-          .filter(Boolean)
-          .join(" · ");
+        const pic = this.programIcon(t, row.program);
         rows.push(
           h_flex()
             .id(row.key)
@@ -367,7 +540,7 @@ export default class HerdrTmux extends View {
             .items_center()
             .rounded(7)
             .cursor_pointer()
-            .tooltip(tip)
+            .tooltip(agentTip(row))
             .when(row.focused, (el) => el.bg(t.selected))
             .when(!row.focused, (el) => el.hover((s) => s.bg(t.hover)))
             .on_click((_e, cx) => this.activate(row, cx))
@@ -396,6 +569,9 @@ export default class HerdrTmux extends View {
     const platform = window()?.platform;
     const unsupported = Boolean(platform) && !supported(platform);
     const { spaces: workspaces, host, session, rows } = this.controller.show(this.catalog);
+    // The popup never folds; the block folds only when it finds its own node in a row.
+    const block = panelBlock(this.popup ? "popup" : "block", layout(), MOD);
+    if (block && isStrip(block)) return this.strip(t, block, unsupported, session, rows);
 
     const canStart = Boolean(this.poller.binary) && !unsupported;
     const header = h_flex()
@@ -408,23 +584,31 @@ export default class HerdrTmux extends View {
       .text_size(11.5)
       .text_color(t.dim)
       .child("tmux")
-      .when(canStart, (el) =>
-        el.child(
-          div()
-            .id("tmux-session-new")
-            .size(26)
-            .flex_none()
-            .flex()
-            .items_center()
-            .justify_center()
-            .rounded(6)
-            .tooltip(
-              workspaces.find((s) => s.active)?.machine ? "New tmux session on this computer" : "New tmux session here",
-            )
-            .hover((s) => s.bg(t.hover).text_color(t.foreground))
-            .on_click((_e, cx) => this.open(cx, {}))
-            .child(svg(`mods/${MOD}/terminal.svg`).size(14)),
-        ),
+      .child(
+        h_flex()
+          .gap(2)
+          .items_center()
+          .when(canStart, (el) =>
+            el.child(
+              div()
+                .id("tmux-session-new")
+                .size(26)
+                .flex_none()
+                .flex()
+                .items_center()
+                .justify_center()
+                .rounded(6)
+                .tooltip(
+                  workspaces.find((s) => s.active)?.machine
+                    ? "New tmux session on this computer"
+                    : "New tmux session here",
+                )
+                .hover((s) => s.bg(t.hover).text_color(t.foreground))
+                .on_click((_e, cx) => this.open(cx, {}))
+                .child(svg(`mods/${MOD}/terminal.svg`).size(14)),
+            ),
+          )
+          .map((el) => (block ? el.child(this.stripButton(t, block, false)) : el)),
       );
 
     /** @type {Element[]} */
@@ -445,11 +629,16 @@ export default class HerdrTmux extends View {
         ...this.agentRows(t, rows),
       ];
     }
-    return v_flex()
-      .size_full()
-      .bg(this.popup ? t.popover : t.chrome)
-      .text_size(13)
-      .child(header)
-      .child(v_flex().id("tmux-list").flex_1().min_h(0).px(8).pb(14).overflow_y_scrollbar().children(body));
+    return (
+      v_flex()
+        .id("tmux-root")
+        .size_full()
+        .bg(this.popup ? t.popover : t.chrome)
+        // A drag of the panel's edge changes its width: draw again, so the strip shows below 160px.
+        .on_size_change((_size, cx) => cx.notify())
+        .text_size(13)
+        .child(header)
+        .child(v_flex().id("tmux-list").flex_1().min_h(0).px(8).pb(14).overflow_y_scrollbar().children(body))
+    );
   }
 }
