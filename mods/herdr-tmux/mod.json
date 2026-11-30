@@ -15,6 +15,14 @@
         "name": "herdr-tmux"
       },
       "words": "tmux sessions agents"
+    },
+    {
+      "title": "Show or hide tmux panel",
+      "command": "layout.toggle",
+      "args": {
+        "id": "tmux"
+      },
+      "words": "tmux panel sidebar show hide toggle"
     }
   ]
 }
