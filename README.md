@@ -8,7 +8,7 @@
 [![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
 ![Platform: macOS and Linux](https://img.shields.io/badge/platform-macOS%20%7C%20Linux-lightgrey.svg)
 
-[Install](#install) · [Using it](#using-it) · [What it reads and runs](#what-it-reads-and-runs) · [Changelog](CHANGELOG.md)
+[Install](#install) · [What it reads and runs](#what-it-reads-and-runs) · [Changelog](CHANGELOG.md)
 
 ![A Herdr window with the herdr-tmux list docked on the right, showing three tmux sessions (acme-web, billing-api, notes) and two detected agents (Fix checkout totals, Add invoice export). The tmux pane switches to billing-api and its row turns selected; tmux then jumps to the Fix checkout totals agent's session, window and pane, and that agent's row turns selected; the terminal button's action then starts a session named acme-web-2 after the current folder, which appears in the list and opens; finally the panel collapses to a strip of session and agent icons, and expands back to the list.](demo.gif)
 
@@ -90,25 +90,6 @@ In the sidebar, the panel has no collapse button.
 ### Herdr's folder, and removing the mod
 
 Herdr's folder is `~/.config/herdr-app`. If you set `HERDR_APP_HOME`, it is that one instead. To remove herdr-tmux, delete its `mods/herdr-tmux` folder.
-
-## Using it
-
-| Do this                                       | And it                                                                                     |
-| --------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| Click a session                               | Shows it in the tmux pane you have open in Herdr, or opens a new tab attached to it        |
-| Click an agent in tmux                        | Shows its session, window and pane                                                         |
-| Click an agent in a Herdr pane                | Focuses that pane                                                                          |
-| Click an agent in another terminal app        | Opens its details; on macOS, "Open in Terminal" or "Open in iTerm2" brings its tab forward |
-| Click the terminal button at the top          | Starts a session in the current folder, named after it (`acme-web`, then `acme-web-2`)     |
-| Click the collapse button at the top          | Folds the panel to a narrow strip of session and agent icons; its top button expands it    |
-| Click a section heading                       | Folds it, and it stays folded                                                              |
-| Type **tmux sessions** in the command palette | Opens the list as a popup. Escape or a click outside closes it.                            |
-
-Good to know:
-
-- The highlighted session is the one your tmux pane shows. The highlighted agent is the one in the focused tmux pane.
-- The space that holds your tmux tab is named next to Sessions, as in "in Work". New tmux tabs open there, and a click on the name shows that space.
-- Herdr's next and previous agent keys step only through Herdr's own agents list, so detected agents are reached by clicking.
 
 ## What it reads and runs
 
