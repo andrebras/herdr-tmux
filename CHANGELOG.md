@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-11-30
+
 ### Added
 
 - A button in the panel's header collapses it to a narrow strip like Herdr's own sidebar: a coloured letter tile per session and an icon in a tinted circle per detected agent, with the selected one marked by a bar on the edge. The button at the top of the strip expands it back. Dragging the panel narrow shows the strip too.
@@ -33,5 +35,6 @@ The first release.
 - The computer's name, tmux's default pane title, is never shown as an agent's title.
 - Control characters are removed from session names, window names and pane titles before they are shown.
 
-[Unreleased]: https://github.com/andrebras/herdr-tmux/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/andrebras/herdr-tmux/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/andrebras/herdr-tmux/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/andrebras/herdr-tmux/releases/tag/v0.1.0
