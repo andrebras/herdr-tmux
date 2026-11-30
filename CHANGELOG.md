@@ -10,6 +10,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - A button in the panel's header collapses it to a narrow strip like Herdr's own sidebar: a coloured letter tile per session and an icon in a tinted circle per detected agent, with the selected one marked by a bar on the edge. The button at the top of the strip expands it back. Dragging the panel narrow shows the strip too.
 - "Show or hide tmux panel" in the command palette hides or shows the docked panel. It needs the panel's layout node to be named `tmux`.
+- `install.sh`: one line installs the mod, docks the tmux panel on the right of your layout (copying Herdr's own layout first, if it shows) and offers Cmd-Shift-B, or Ctrl-Alt-B on Linux, to hide and show it (no by default, since it edits keys.json). It asks before changing anything you already have, and is safe to run again.
+- `keys.json` with that key, which agents offer when they install the mod.
 
 ## [0.1.0] - 2026-11-29
 

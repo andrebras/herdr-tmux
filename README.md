@@ -18,43 +18,43 @@ It works on macOS and Linux, with tmux installed. Without tmux it still lists ag
 
 ## Install
 
-Give the coding agent you run in Herdr this line:
+Open Herdr, then run this line in a terminal:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/andrebras/herdr-tmux/v0.2.0/install.sh | sh
+```
+
+Press Enter when it asks. It puts the mod in Herdr's folder and docks the tmux panel on the right of your window. To hide and show the panel, type **Show or hide tmux panel** in the command palette, or use the collapse button at the top of the panel.
+
+The script then offers a shortcut, Cmd-Shift-B (Ctrl-Alt-B on Linux). The answer is no unless you type y. The shortcut has a cost: it edits your `keys.json`, and Herdr stops adding its new default shortcuts to a `keys.json` that has been edited. If you say no, the script prints the line to add by hand later.
+
+Herdr's own layouts (Herdr, Terminals and Herdr 98) can't be changed. On one of those, the script first copies the layout as `herdr-tmux-layout` and switches to the copy. It asks before it changes anything you already have. You can run it again at any time, for example to update the mod. From a copy of this repository, run `sh install.sh` instead. On Linux it needs Node.js.
+
+The panel's name in the layout must stay `tmux`. "Show or hide tmux panel" and the shortcut look for that name. Without it, Herdr says "layout.toggle failed".
+
+Without the panel, type **tmux sessions** in the command palette. The list then opens as a popup, on any layout.
+
+You can also give the coding agent you run in Herdr this line:
 
 ```text
 Read ~/.config/herdr-app/AGENTS.md, then add this mod: https://github.com/andrebras/herdr-tmux
 ```
 
-Or by hand:
+**For agents:** do what the script does. If the layout on screen is one of Herdr's own, offer to copy it as `herdr-tmux-layout`. Make sure the layout has exactly one `herdr-tmux` block, with the id `tmux`: a direct child of the root row, 280 pixels wide, with no `props`. Rename a block Herdr added rather than adding a second one. Then ask whether to add the shortcut in this repository's `keys.json`, with no as the default, and explain that Herdr stops adding new default shortcuts to an edited `keys.json`. Merge it only after a yes; on Linux, use `ctrl-alt-b` in place of `cmd-shift-b`.
 
-```sh
-git clone https://github.com/andrebras/herdr-tmux.git
-cp -R herdr-tmux/mods/herdr-tmux ~/.config/herdr-app/mods/
-herdr-app check ~/.config/herdr-app/mods/herdr-tmux
-```
-
-Then open the command palette and type **tmux sessions**. The list opens as a popup, on any layout.
-
-If you set `HERDR_APP_HOME`, use that folder instead of `~/.config/herdr-app`. To update, replace the `mods/herdr-tmux` folder with a fresh copy. To remove it, delete that folder.
+If you set `HERDR_APP_HOME`, Herdr's folder is that one instead of `~/.config/herdr-app`. To remove herdr-tmux, delete its `mods/herdr-tmux` folder.
 
 **Don't install it together with [herdr-tmux-keys](https://github.com/andrebras/herdr-tmux-keys).** That mod makes Herdr itself act like tmux, so Herdr catches the tmux prefix key (such as Ctrl-b). herdr-tmux runs real tmux inside Herdr, which needs that same key. With both installed, the key never reaches tmux.
 
-### Keep it docked in the window (optional)
+### In the sidebar instead (optional)
 
-The popup is enough for most people. To keep the list on screen all the time, it can also live in the window as a panel. On a layout of your own, Herdr adds it by itself the first time it sees the mod: the list appears on the right, 280 pixels wide.
-
-Herdr's own layouts (Herdr, Terminals and Herdr 98) are read-only, so Herdr adds no panels to them. If `herdr-app status` shows `"layout": "main"`, copy that layout once. The copy is yours, and Herdr switches to it:
-
-```sh
-herdr-app do layout.clone '{"name":"main","as":"my-layout"}'
-```
-
-For the other two, use `"terminals"` or `"win98"` in place of `"main"`. If the list doesn't appear right away, save one of the mod's files (`touch ~/.config/herdr-app/mods/herdr-tmux/mod.json`).
-
-To put it in the sidebar under Agents instead, edit `~/.config/herdr-app/layouts/my-layout.json`. Remove the `herdr-tmux` block Herdr added at the end of the top-level `children`, and add this block to the `children` of the `sidebar-lists` column, after `agents`:
+To put the list in the sidebar under Agents, edit your layout's file in `~/.config/herdr-app/layouts/`. Remove the `tmux` block at the end of the top-level `children`, and add this block to the `children` of the `sidebar-lists` column, after `agents`:
 
 ```json
 { "id": "tmux", "type": "block", "size": { "weight": 1 }, "min": 90, "content": { "mod": "herdr-tmux" } }
 ```
+
+In the sidebar, the panel has no collapse button.
 
 ## Using it
 

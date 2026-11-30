@@ -26,7 +26,7 @@ npm ci
 
 `npm ci` installs the exact versions of the development tools listed in `package-lock.json`.
 
-To try your change in Herdr, copy `mods/herdr-tmux` into `~/.config/herdr-app/mods/` as the [README](README.md#install) explains. Herdr reloads a mod when one of its files is saved.
+To try your change in Herdr, run `sh install.sh` from your copy, with Herdr open: it copies `mods/herdr-tmux` into Herdr's folder, as the [README](README.md#install) explains. Herdr reloads a mod when one of its files is saved.
 
 ## Checks
 
