@@ -54,7 +54,7 @@ import { groups, sessionsNote } from "./rows.js";
 import { mode } from "./mode.js";
 import { claimCommand, foldedSections, sharedStorage, toggleFold } from "./shared.js";
 import { isStrip, panelBlock, toggleStrip } from "./strip.js";
-import { MARK, avatarText, sessionColors } from "./avatar.js";
+import { MARK, agentTint, avatarText, sessionColors } from "./avatar.js";
 
 /** @typedef {import("gpui-kit").Context} Context */
 /** @typedef {import("gpui-kit").AsyncContext} AsyncContext */
@@ -371,27 +371,34 @@ export default class HerdrTmux extends View {
    * @param {boolean} strip
    */
   stripButton(t, block, strip) {
-    return div()
-      .id("tmux-strip-toggle")
-      .size(26)
-      .flex_none()
-      .flex()
-      .items_center()
-      .justify_center()
-      .rounded(6)
-      .tooltip(strip ? "Expand tmux panel" : "Collapse tmux panel")
-      .hover((s) => s.bg(t.hover).text_color(t.foreground))
-      .on_click((_e, cx) => {
-        toggleStrip(block, storage, run);
-        cx.notify();
-      })
-      .child(svg(`mods/${MOD}/panel.svg`).size(15));
+    return (
+      div()
+        .id("tmux-strip-toggle")
+        .size(26)
+        .flex_none()
+        .flex()
+        .items_center()
+        .justify_center()
+        .rounded(6)
+        .tooltip(strip ? "Expand tmux panel" : "Collapse tmux panel")
+        .text_color(t.dim)
+        // On the strip a plain grey icon, as the rail's controls; in the header a button.
+        .when(strip, (el) => el.hover((s) => s.text_color(t.foreground)))
+        .when(!strip, (el) => el.hover((s) => s.bg(t.hover).text_color(t.foreground)))
+        .on_click((_e, cx) => {
+          toggleStrip(block, storage, run);
+          cx.notify();
+        })
+        .child(svg(`mods/${MOD}/panel.svg`).size(15))
+    );
   }
 
   /**
-   * The strip: the toggle at the top, then one 32 by 26 cell per session and per detected
-   * agent, as Herdr's sidebar rail draws its spaces. A session shows an 18px avatar tile like a
-   * space's in Herdr's spaces list; an agent its program icon. Folds and notes don't apply here.
+   * The strip: the toggle at the top, then one cell per session and per detected agent, drawn
+   * as this Herdr build's rail draws its spaces and agents (bigger than upstream Herdr's plain
+   * rail, by the owner's choice): cells 32 by 34, radius 7; a session's 22px avatar tile, an
+   * agent's icon in a 22px circle; the selected one filled `selected`, with a 3 by 16px bar on
+   * the strip's outer (right) edge. Folds and notes don't apply here.
    * @param {Palette} t
    * @param {import("./strip.js").Block} block
    * @param {boolean} unsupported
@@ -404,18 +411,20 @@ export default class HerdrTmux extends View {
      * @param {boolean} active
      * @param {string} tip
      * @param {(cx: Context) => void} click
-     * @param {Element} icon
+     * @param {Element} badge the 22px tile or circle
      */
-    const cell = (id, active, tip, click, icon) =>
+    const cell = (id, active, tip, click, badge) =>
       h_flex()
         .flex_none()
         .justify_center()
         .child(
           h_flex()
             .id(id)
+            .relative()
             .w(32)
-            .h(26)
-            .rounded(6)
+            .h(34)
+            .rounded(7)
+            .flex_none()
             .justify_center()
             .items_center()
             .cursor_pointer()
@@ -423,24 +432,25 @@ export default class HerdrTmux extends View {
             .when(active, (el) => el.bg(t.selected))
             .when(!active, (el) => el.hover((s) => s.bg(t.hover)))
             .on_click((_e, cx) => click(cx))
-            .child(icon),
+            .when(active, (el) => el.child(div().absolute().right(0).top(9).w(3).h(16).rounded(2).bg(t.foreground)))
+            .child(h_flex().size(28).flex_none().items_center().justify_center().child(badge)),
         );
     /**
+     * A 22px avatar: a rounded square for a session, a circle for an agent.
      * @param {string} fill
-     * @param {string} text
+     * @param {number} radius
      */
-    const tile = (fill, text) =>
+    const avatar = (fill, radius) =>
       h_flex()
-        .size(18)
+        .size(22)
         .flex_none()
-        .rounded(5)
+        .rounded(radius)
         .bg(/** @type {Color} */ (fill))
         .items_center()
         .justify_center()
-        .text_size(10.5)
+        .text_size(11.5)
         .font_bold()
-        .text_color("#ffffff")
-        .child(text);
+        .text_color("#ffffff");
     const listed = unsupported || this.poller.missing ? [] : this.poller.sessions;
     // With none listed (tmux not answered yet, or no sessions) the kept colours stay as they are.
     const colors = listed.length
@@ -449,15 +459,19 @@ export default class HerdrTmux extends View {
           listed.map((s) => s.name),
         )
       : {};
-    const sessions = listed.map((session) =>
-      cell(
+    const sessions = listed.map((session) => {
+      const active = session.id === selected;
+      return cell(
         `tmux-session-${session.id}`,
-        session.id === selected,
+        active,
         session.name,
         (cx) => this.open(cx, { session }),
-        tile(MARK[colors[session.name]] ?? t.ansi6, avatarText(session.name)),
-      ),
-    );
+        avatar(MARK[colors[session.name]] ?? t.ansi6, 6)
+          .when(!active, (el) => el.opacity(0.78))
+          .child(avatarText(session.name)),
+      );
+    });
+    const spaceColors = shared("space.colors");
     const agents = unsupported
       ? []
       : found.map((row) =>
@@ -466,7 +480,9 @@ export default class HerdrTmux extends View {
             row.focused,
             agentTip(row),
             (cx) => this.activate(row, cx),
-            this.programIcon(t, row.program) ?? tile(t.dim, avatarText(row.program.name)),
+            avatar(agentTint(row, colors, spaceColors) ?? t.raised, 11).child(
+              this.programIcon(t, row.program) ?? div().text_color(t.foreground).child(avatarText(row.program.name)),
+            ),
           ),
         );
     return v_flex()
@@ -490,7 +506,6 @@ export default class HerdrTmux extends View {
           .flex_1()
           .min_h(0)
           .pb(14)
-          .gap(2)
           .overflow_y_scrollbar()
           .children([
             ...sessions,
