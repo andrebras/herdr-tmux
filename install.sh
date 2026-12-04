@@ -7,6 +7,8 @@
 # It changes only three things, and asks before changing anything you already have: the
 # mods/herdr-tmux folder in Herdr's folder, the layout on screen (a panel named "tmux") and one
 # key in keys.json, only if you want it. Running it again leaves what is already done alone.
+# When an earlier run's copy of Herdr's layout is out of date, it offers a new copy and keeps
+# the old one under another name.
 set -eu
 
 # The release this script installs when it is piped from GitHub. Change it with each release.
@@ -69,6 +71,14 @@ function layoutState(root) {
   if (all.some(function (n) { return n.id === ID; })) return "ok";
   return all.some(isPanel) ? "rename" : "add";
 }
+// A copy made from an older version of one of Herdr's own layouts lacks a mod the layout uses now.
+function mods(root) {
+  return nodes(root, []).map(function (n) { return n.content && n.content.mod; }).filter(Boolean);
+}
+function copyState(copy, shipped) {
+  var have = mods(copy);
+  return mods(shipped).every(function (m) { return have.indexOf(m) >= 0; }) ? "current" : "older";
+}
 function fixLayout(root) {
   var all = nodes(root, []), state = layoutState(root);
   // The panel takes no props; Herdr's own docking writes "props": null.
@@ -127,6 +137,7 @@ function main(argv, read) {
   if (argv[0] === "status") return String(data.layout || "");
   if (argv[0] === "layout") return layoutState(data);
   if (argv[0] === "layout-fix") return JSON.stringify(fixLayout(data), null, 2);
+  if (argv[0] === "copy") return copyState(data, JSON.parse(read(argv[2])));
   if (argv[0] === "key") return keyState(data, argv[2]);
   if (argv[0] === "key-fix") return JSON.stringify(fixKey(data, argv[2]), null, 2);
   throw new Error("unknown step " + argv[0]);
@@ -207,11 +218,37 @@ find_source() {
   [ -f "$src/mod.json" ] || fail "the download has no mods/herdr-tmux folder."
 }
 
-# Herdr's own layouts can't change, so the panel goes in a copy of the one on screen.
+# The first of <name>, <name>-2, <name>-3… that no layout uses.
+free_layout_name() {
+  name=$1
+  i=1
+  while [ -e "$home/layouts/$name.json" ]; do
+    i=$((i + 1))
+    name=$1-$i
+  done
+  printf '%s\n' "$name"
+}
+
+# set_aside <layout> <new name>: renames a layout and its clicks, so nothing of it is lost.
+set_aside() {
+  mv "$home/layouts/$1.json" "$home/layouts/$2.json"
+  [ ! -f "$home/layouts/.state/$1.json" ] || mv "$home/layouts/.state/$1.json" "$home/layouts/.state/$2.json"
+}
+
+# Herdr's own layouts can't change, so the panel goes in a copy of the one on screen. A copy
+# made from an older version of that layout can be made again; the old one is kept.
 setup_layout() {
   case $layout in
     main | terminals | win98)
-      if [ -f "$home/layouts/herdr-tmux-layout.json" ]; then
+      copy=$home/layouts/herdr-tmux-layout.json
+      if [ -f "$copy" ] && [ "$(json copy "$copy" "$home/layouts/$layout.json")" = older ] &&
+        old=$(free_layout_name herdr-tmux-layout-old) &&
+        ask "Your herdr-tmux-layout was copied from an older version of Herdr's layout. Copy \"$layout\" again as herdr-tmux-layout, and switch to it? The old copy is kept as $old. [Y/n]" y; then
+        set_aside herdr-tmux-layout "$old"
+        herdr_do layout.clone "{\"name\":\"$layout\",\"as\":\"herdr-tmux-layout\"}"
+        note "Kept your old herdr-tmux-layout as $old."
+        note "Copied Herdr's layout \"$layout\" as herdr-tmux-layout, and switched to it."
+      elif [ -f "$copy" ]; then
         ask "Herdr's own layouts can't hold the panel. Switch to herdr-tmux-layout, the copy made before? [Y/n]" y ||
           { note "Left your layout as it was." && return 0; }
         herdr_do layout.switch '{"name":"herdr-tmux-layout"}'
