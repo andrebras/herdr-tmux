@@ -48,7 +48,7 @@ The shortcut has a cost. It edits your `keys.json`, and Herdr stops adding its n
 
 ### Layouts
 
-A layout is the arrangement of panels in a Herdr window. Herdr's own layouts (Herdr, Terminals and Herdr 98) can't be changed. On one of those, the script first copies the layout as `herdr-tmux-layout` and switches to the copy.
+A layout is the arrangement of panels in a Herdr window. Herdr's own layouts (Herdr, Terminals and Herdr 98) can't be changed. On one of those, the script first copies the layout as `herdr-tmux-layout` and switches to the copy. A copy doesn't follow later changes to Herdr's layout: when Herdr's layout has changed, running the script again offers a new copy and keeps the old one as `herdr-tmux-layout-old`.
 
 The panel's name in the layout must stay `tmux`. "Show or hide tmux panel" and the shortcut look for that name. Without it, Herdr says "layout.toggle failed".
 
