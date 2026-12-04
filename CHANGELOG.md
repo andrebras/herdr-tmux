@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+
+- `install.sh` no longer switches back to a `herdr-tmux-layout` copied from an older version of Herdr's layout. It offers a new copy of the layout on screen and keeps the old one as `herdr-tmux-layout-old`.
+
 ## [0.2.0] - 2026-11-30
 
 ### Added

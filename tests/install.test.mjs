@@ -64,6 +64,44 @@ const TERMINALS = {
     { id: "main", type: "block", content: { tab: "active" } },
   ],
 };
+// The shape of Herdr's main layout since its side sheet redesign: other mods than MAIN's.
+const NEW_MAIN = {
+  id: "root",
+  type: "row",
+  titlebar: "none",
+  children: [
+    { id: "sidebar", type: "block", size: { px: 240 }, content: { mod: "sheet-side" } },
+    {
+      id: "work",
+      type: "column",
+      children: [
+        { id: "tabs", type: "block", size: { px: 40 }, content: { mod: "sheet-tabs" } },
+        {
+          id: "work-body",
+          type: "row",
+          children: [
+            { id: "main", type: "block", content: { tab: "active" } },
+            {
+              id: "panel",
+              type: "column",
+              size: { px: 320 },
+              children: [
+                {
+                  id: "panel-body",
+                  type: "stack",
+                  children: [
+                    { id: "files", type: "block", content: { mod: "files" } },
+                    { id: "changes", type: "block", content: { mod: "changes" } },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    },
+  ],
+};
 const KEYS = {
   global: { "cmd-b": "layout.toggle:sidebar", "ctrl-shift-b": "layout.toggle:sidebar" },
   terminal: { "ctrl-shift-c": "terminal.copy", "ctrl-left": "send:\u001bb" },
@@ -205,6 +243,71 @@ test("when herdr-tmux-layout exists already, it asks to switch to it", { skip },
     assert.match(run.stdout, /Switch to herdr-tmux-layout/);
     assert.deepEqual(run.does, [["layout.switch", '{"name":"herdr-tmux-layout"}']]);
     assert.deepEqual(read(ctx, "layouts/herdr-tmux-layout.json").children.at(-1), PANEL);
+  } finally {
+    clean(ctx);
+  }
+});
+
+test("a herdr-tmux-layout copied from an older Herdr layout is copied again, keeping the old one", { skip }, () => {
+  const old = { ...MAIN, children: [...MAIN.children, PANEL] };
+  const ctx = setup({ layouts: { main: NEW_MAIN, "herdr-tmux-layout": old, "herdr-tmux-layout-old": MAIN } });
+  mkdirSync(join(ctx.home, "layouts", ".state"));
+  writeFileSync(join(ctx.home, "layouts", ".state", "herdr-tmux-layout.json"), '{"clicks":1}\n');
+  try {
+    const run = install(ctx, ["y", "n"]);
+    assert.equal(run.status, 0, run.stderr);
+    assert.match(run.stdout, /copied from an older version/);
+    assert.match(run.stdout, /kept as herdr-tmux-layout-old-2/);
+    assert.deepEqual(run.does, [["layout.clone", '{"name":"main","as":"herdr-tmux-layout"}']]);
+    assert.deepEqual(read(ctx, "layouts/herdr-tmux-layout-old-2.json"), old);
+    assert.deepEqual(read(ctx, "layouts/.state/herdr-tmux-layout-old-2.json"), { clicks: 1 });
+    assert.deepEqual(read(ctx, "layouts/herdr-tmux-layout-old.json"), MAIN);
+    const tree = read(ctx, "layouts/herdr-tmux-layout.json");
+    assert.deepEqual(tree.cloned_from, { name: "main", version: "0.1.18" });
+    assert.deepEqual(tree.children.at(-1), PANEL);
+    assert.equal(panels(tree).length, 1);
+    assert.deepEqual(tree.children.slice(0, -1), NEW_MAIN.children);
+  } finally {
+    clean(ctx);
+  }
+});
+
+test("saying no to a new copy offers the old one, as before", { skip }, () => {
+  const old = { ...MAIN, children: [...MAIN.children, PANEL] };
+  const ctx = setup({ layouts: { main: NEW_MAIN, "herdr-tmux-layout": old } });
+  try {
+    const run = install(ctx, ["n", "y", "n"]);
+    assert.equal(run.status, 0, run.stderr);
+    assert.match(run.stdout, /Switch to herdr-tmux-layout/);
+    assert.deepEqual(run.does, [["layout.switch", '{"name":"herdr-tmux-layout"}']]);
+    assert.deepEqual(read(ctx, "layouts/herdr-tmux-layout.json"), old);
+    assert.ok(!existsSync(join(ctx.home, "layouts", "herdr-tmux-layout-old.json")));
+  } finally {
+    clean(ctx);
+  }
+});
+
+test("a herdr-tmux-layout that has every mod of Herdr's layout is not copied again", { skip }, () => {
+  const mine = { ...NEW_MAIN, children: [...NEW_MAIN.children, PANEL] };
+  const ctx = setup({ layouts: { main: NEW_MAIN, "herdr-tmux-layout": mine } });
+  try {
+    const run = install(ctx, ["y", "n"]);
+    assert.equal(run.status, 0, run.stderr);
+    assert.doesNotMatch(run.stdout, /older version/);
+    assert.deepEqual(run.does, [["layout.switch", '{"name":"herdr-tmux-layout"}']]);
+  } finally {
+    clean(ctx);
+  }
+});
+
+test("on Herdr's new main layout, the panel docks on the right of the root row", { skip }, () => {
+  const ctx = setup({ layouts: { main: NEW_MAIN } });
+  try {
+    const run = install(ctx, ["y", "n"]);
+    assert.equal(run.status, 0, run.stderr);
+    const tree = read(ctx, "layouts/herdr-tmux-layout.json");
+    assert.deepEqual(tree.children.at(-1), PANEL);
+    assert.deepEqual(tree.children.slice(0, -1), NEW_MAIN.children);
   } finally {
     clean(ctx);
   }
