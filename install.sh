@@ -2,7 +2,7 @@
 # Installs herdr-tmux in the Herdr app and docks its panel on the right of your layout.
 #
 #   From a copy of this repository:  sh install.sh
-#   Without one:  curl -fsSL https://raw.githubusercontent.com/andrebras/herdr-tmux/v0.2.0/install.sh | sh
+#   Without one:  curl -fsSL https://raw.githubusercontent.com/andrebras/herdr-tmux/v0.2.1/install.sh | sh
 #
 # It changes only three things, and asks before changing anything you already have: the
 # mods/herdr-tmux folder in Herdr's folder, the layout on screen (a panel named "tmux") and one
@@ -12,7 +12,7 @@
 set -eu
 
 # The release this script installs when it is piped from GitHub. Change it with each release.
-tag=v0.2.0
+tag=v0.2.1
 tarball=https://github.com/andrebras/herdr-tmux/archive/refs/tags/$tag.tar.gz
 
 say() { printf '%s\n' "$*"; }

@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-04
+
 ### Fixed
 
 - `install.sh` no longer switches back to a `herdr-tmux-layout` copied from an older version of Herdr's layout. It offers a new copy of the layout on screen and keeps the old one as `herdr-tmux-layout-old`.
@@ -39,6 +41,7 @@ The first release.
 - The computer's name, tmux's default pane title, is never shown as an agent's title.
 - Control characters are removed from session names, window names and pane titles before they are shown.
 
-[Unreleased]: https://github.com/andrebras/herdr-tmux/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/andrebras/herdr-tmux/compare/v0.2.1...HEAD
+[0.2.1]: https://github.com/andrebras/herdr-tmux/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/andrebras/herdr-tmux/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/andrebras/herdr-tmux/releases/tag/v0.1.0

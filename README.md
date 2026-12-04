@@ -30,7 +30,7 @@ You need macOS or Linux, with tmux installed. Without tmux it still lists agents
 Open Herdr, then run this line in a terminal:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/andrebras/herdr-tmux/v0.2.0/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/andrebras/herdr-tmux/v0.2.1/install.sh | sh
 ```
 
 Press Enter when it asks. The script puts the mod in Herdr's folder and docks the tmux panel on the right of your window. It asks before it changes anything you already have. Run it again at any time, for example to update the mod. On Linux it needs Node.js.
