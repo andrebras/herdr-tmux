@@ -79,6 +79,14 @@ function copyState(copy, shipped) {
   var have = mods(copy);
   return mods(shipped).every(function (m) { return have.indexOf(m) >= 0; }) ? "current" : "older";
 }
+// Herdr keeps a layout's saved options (Settings > Look) in settings.json under its name, and
+// won't copy a layout to a name that still has some. They move with the layout they belong to.
+function hasOptions(settings, name) { return settings.layouts && settings.layouts[name] ? "yes" : "no"; }
+function moveOptions(settings, from, to) {
+  settings.layouts[to] = settings.layouts[from];
+  delete settings.layouts[from];
+  return settings;
+}
 function fixLayout(root) {
   var all = nodes(root, []), state = layoutState(root);
   // The panel takes no props; Herdr's own docking writes "props": null.
@@ -138,6 +146,8 @@ function main(argv, read) {
   if (argv[0] === "layout") return layoutState(data);
   if (argv[0] === "layout-fix") return JSON.stringify(fixLayout(data), null, 2);
   if (argv[0] === "copy") return copyState(data, JSON.parse(read(argv[2])));
+  if (argv[0] === "options") return hasOptions(data, argv[2]);
+  if (argv[0] === "options-move") return JSON.stringify(moveOptions(data, argv[2], argv[3]), null, 2);
   if (argv[0] === "key") return keyState(data, argv[2]);
   if (argv[0] === "key-fix") return JSON.stringify(fixKey(data, argv[2]), null, 2);
   throw new Error("unknown step " + argv[0]);
@@ -184,13 +194,15 @@ json() {
   fi
 }
 
-# json_fix <step> <file> [key]: writes the step's new text over the file.
+# json_fix <step> <file> [args…]: writes the step's new text over the file.
 json_fix() {
-  json "$1" "$2" ${3:+"$3"} >"$2.herdr-tmux-new" || {
-    rm -f "$2.herdr-tmux-new"
-    fail "could not change $2."
+  step=$1 target=$2
+  shift 2
+  json "$step" "$target" "$@" >"$target.herdr-tmux-new" || {
+    rm -f "$target.herdr-tmux-new"
+    fail "could not change $target."
   }
-  mv "$2.herdr-tmux-new" "$2"
+  mv "$target.herdr-tmux-new" "$target"
 }
 
 herdr_do() {
@@ -229,10 +241,15 @@ free_layout_name() {
   printf '%s\n' "$name"
 }
 
-# set_aside <layout> <new name>: renames a layout and its clicks, so nothing of it is lost.
+# set_aside <layout> <new name>: renames a layout, its clicks and its saved options, so nothing
+# of it is lost and Herdr can copy a layout to the old name again.
 set_aside() {
   mv "$home/layouts/$1.json" "$home/layouts/$2.json"
   [ ! -f "$home/layouts/.state/$1.json" ] || mv "$home/layouts/.state/$1.json" "$home/layouts/.state/$2.json"
+  settings=$home/settings.json
+  if [ -f "$settings" ] && [ "$(json options "$settings" "$1")" = yes ]; then
+    json_fix options-move "$settings" "$1" "$2"
+  fi
 }
 
 # Herdr's own layouts can't change, so the panel goes in a copy of the one on screen. A copy
@@ -245,7 +262,10 @@ setup_layout() {
         old=$(free_layout_name herdr-tmux-layout-old) &&
         ask "Your herdr-tmux-layout was copied from an older version of Herdr's layout. Copy \"$layout\" again as herdr-tmux-layout, and switch to it? The old copy is kept as $old. [Y/n]" y; then
         set_aside herdr-tmux-layout "$old"
-        herdr_do layout.clone "{\"name\":\"$layout\",\"as\":\"herdr-tmux-layout\"}"
+        herdr-app "do" layout.clone "{\"name\":\"$layout\",\"as\":\"herdr-tmux-layout\"}" >"$tmp/do.out" 2>&1 || {
+          set_aside "$old" herdr-tmux-layout
+          fail "Herdr refused layout.clone, so your herdr-tmux-layout was put back as it was: $(cat "$tmp/do.out")"
+        }
         note "Kept your old herdr-tmux-layout as $old."
         note "Copied Herdr's layout \"$layout\" as herdr-tmux-layout, and switched to it."
       elif [ -f "$copy" ]; then
