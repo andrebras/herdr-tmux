@@ -29,6 +29,9 @@ if (cmd === "status") {
 } else if (cmd === "do" && args[0] === "layout.clone") {
   const { name, as } = JSON.parse(args[1]);
   if (fs.existsSync(layoutFile(as))) { console.log('{"error":"exists"}'); process.exit(1); }
+  const settings = path.join(home, "settings.json");
+  const saved = fs.existsSync(settings) ? JSON.parse(fs.readFileSync(settings, "utf8")).layouts ?? {} : {};
+  if (saved[as]) { console.log('{"error":"has layout options"}'); process.exit(1); }
   const tree = { id: "", cloned_from: { name, version: "0.1.18" }, ...JSON.parse(fs.readFileSync(layoutFile(name), "utf8")) };
   fs.writeFileSync(layoutFile(as), JSON.stringify(tree, null, 2) + "\\n");
   fs.writeFileSync(state, as);
@@ -267,6 +270,45 @@ test("a herdr-tmux-layout copied from an older Herdr layout is copied again, kee
     assert.deepEqual(tree.children.at(-1), PANEL);
     assert.equal(panels(tree).length, 1);
     assert.deepEqual(tree.children.slice(0, -1), NEW_MAIN.children);
+  } finally {
+    clean(ctx);
+  }
+});
+
+test("a copy made again takes the old copy's saved options along with it", { skip }, () => {
+  const old = { ...MAIN, children: [...MAIN.children, PANEL] };
+  const ctx = setup({ layouts: { main: NEW_MAIN, "herdr-tmux-layout": old } });
+  writeFileSync(
+    join(ctx.home, "settings.json"),
+    text({ zoom: 1, layouts: { "herdr-tmux-layout": { pane_gaps: "8" } } }),
+  );
+  try {
+    const run = install(ctx, ["y", "n"]);
+    assert.equal(run.status, 0, run.stderr);
+    assert.deepEqual(read(ctx, "settings.json"), { zoom: 1, layouts: { "herdr-tmux-layout-old": { pane_gaps: "8" } } });
+    assert.deepEqual(read(ctx, "layouts/herdr-tmux-layout-old.json"), old);
+    assert.equal(panels(read(ctx, "layouts/herdr-tmux-layout.json")).length, 1);
+  } finally {
+    clean(ctx);
+  }
+});
+
+test("when Herdr refuses the new copy, the old copy is put back as it was", { skip }, () => {
+  const old = { ...MAIN, children: [...MAIN.children, PANEL] };
+  const ctx = setup({ layouts: { main: NEW_MAIN, "herdr-tmux-layout": old } });
+  writeFileSync(
+    join(ctx.dir, "bin", "herdr-app"),
+    STUB.replace(
+      'if (cmd === "status")',
+      'if (cmd === "do" && args[0] === "layout.clone") { console.log(\'{"error":"no"}\'); process.exit(1); }\nif (cmd === "status")',
+    ),
+  );
+  try {
+    const run = install(ctx, ["y"]);
+    assert.notEqual(run.status, 0);
+    assert.match(run.stderr, /put back as it was/);
+    assert.deepEqual(read(ctx, "layouts/herdr-tmux-layout.json"), old);
+    assert.ok(!existsSync(join(ctx.home, "layouts", "herdr-tmux-layout-old.json")));
   } finally {
     clean(ctx);
   }
