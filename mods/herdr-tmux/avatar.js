@@ -6,15 +6,15 @@
 /** The colours an avatar takes, in the order a new one picks them (Herdr's spaces). */
 export const PALETTE = ["ansi6", "ansi3", "ansi4", "ansi5", "ansi2", "ansi1"];
 
-// What a colour name looks like on an avatar: one strong colour per hue, light and dark alike
-// (the same values as Herdr's spaces).
+// What a colour name looks like under a letter mark: one strong colour per hue, light and dark
+// alike (the same values as Herdr's sidebar since 0.1.19).
 export const MARK = /** @type {Record<string, string>} */ ({
-  ansi6: "#22a99a",
-  ansi3: "#e3814f",
-  ansi4: "#5b8def",
-  ansi5: "#8b7cf6",
-  ansi2: "#3fae6a",
-  ansi1: "#d9649a",
+  ansi6: "#1b8a7e",
+  ansi3: "#c8653a",
+  ansi4: "#3f74d9",
+  ansi5: "#7461e0",
+  ansi2: "#2f8f55",
+  ansi1: "#c24f84",
 });
 
 // Keeps a whole leading emoji (Herdr's spaces' rule).
@@ -26,7 +26,15 @@ const EMOJI =
  * @param {string} name
  */
 export function avatarText(name) {
-  return EMOJI.exec(name)?.[0] ?? [...name][0]?.toUpperCase() ?? "?";
+  return leadingEmoji(name) ?? [...name][0]?.toUpperCase() ?? "?";
+}
+
+/**
+ * The name's leading emoji, whole, or null. Herdr's sidebar shows it in place of a colour dot.
+ * @param {string} name
+ */
+export function leadingEmoji(name) {
+  return EMOJI.exec(name)?.[0] ?? null;
 }
 
 /**
@@ -63,19 +71,13 @@ export function sessionColors(storage, names) {
 }
 
 /**
- * The light circle behind a detected agent's icon on the strip, as the rail of this Herdr
- * build's `agents` mod tints it: its group's avatar colour at a third opacity (`55`). An agent
- * in tmux takes its session's colour; one in a Herdr pane its space's (Herdr's shared
- * `space.colors`); one in another terminal app has none (null).
- * @param {{ kind: string, group: string, groupName: string }} row
- * @param {Record<string, string>} sessions each listed session's colour, by name
- * @param {unknown} spaces Herdr's `space.colors`: a colour name or `#rrggbb` by space id
- * @returns {string | null}
+ * The colour a session's mark is drawn in, as Herdr's sidebar colours a space's: with letter
+ * marks the strong colour of its hue, so white letters read on it; with colour dots the theme's
+ * own colour.
+ * @param {string} color a palette colour name
+ * @param {boolean} letters whether the layout shows letter marks
+ * @param {Record<string, string>} theme the theme's colours by name
  */
-export function agentTint(row, sessions, spaces) {
-  const colors = spaces && typeof spaces === "object" ? /** @type {Record<string, unknown>} */ (spaces) : {};
-  const color = row.kind === "tmux" ? sessions[row.groupName] : row.kind === "pane" ? colors[row.group] : undefined;
-  if (typeof color !== "string") return null;
-  const hex = MARK[color] ?? color;
-  return /^#[0-9a-f]{6}$/i.test(hex) ? `${hex}55` : null;
+export function markColor(color, letters, theme) {
+  return (letters ? MARK[color] : theme[color]) ?? MARK[color] ?? MARK[PALETTE[0]];
 }
