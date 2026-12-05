@@ -10,7 +10,7 @@
 # each set it checked and each one that failed, and fails if any did.
 set -eu
 cd "$(dirname "$0")/.."
-pinned=types/herdr-0.1.18
+pinned=types/herdr-0.1.20
 installed="${HERDR_TYPES:-${HERDR_APP_HOME:-$HOME/.config/herdr-app}}"
 
 failed=0

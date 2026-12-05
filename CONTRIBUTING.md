@@ -44,7 +44,7 @@ To try your change in Herdr, run `sh install.sh` from your copy, with Herdr open
 
 GitHub's CI cannot run `herdr-app check`, because Herdr is not installed there. Run `bin/ci` on your own computer, and make sure it passes, before you open a pull request.
 
-`main.js` is type-checked with TypeScript against Herdr's two type files, `herdr.d.ts` and `gpui-kit.d.ts`. `types/herdr-0.1.18/` holds a copy of the official Herdr 0.1.18 release's files, so this check runs everywhere, GitHub's CI included. Don't edit them: `bin/update-herdr-types <version>` downloads an official release, checks its sha256 checksum, and writes that version's files into `types/herdr-<version>/`; then point `pinned` in `bin/typecheck-herdr` at the new folder. Where Herdr is installed, `bin/typecheck-herdr` also checks `main.js` against the files your Herdr writes into its folder, and says which set failed. To check it against another folder holding both files, run `HERDR_TYPES=<folder> bin/typecheck-herdr`.
+`main.js` is type-checked with TypeScript against Herdr's two type files, `herdr.d.ts` and `gpui-kit.d.ts`. `types/herdr-0.1.20/` holds a copy of the official Herdr 0.1.20 release's files, so this check runs everywhere, GitHub's CI included. Don't edit them: `bin/update-herdr-types <version>` downloads an official release, checks its sha256 checksum, and writes that version's files into `types/herdr-<version>/`; then point `pinned` in `bin/typecheck-herdr` at the new folder. Where Herdr is installed, `bin/typecheck-herdr` also checks `main.js` against the files your Herdr writes into its folder, and says which set failed. To check it against another folder holding both files, run `HERDR_TYPES=<folder> bin/typecheck-herdr`.
 
 ## Tests
 
