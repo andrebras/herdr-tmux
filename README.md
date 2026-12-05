@@ -121,7 +121,7 @@ How it works inside, with every rule and timing, is in [RECIPE.md](RECIPE.md).
 
 ## Compatibility
 
-Tested with Herdr 0.1.18 on macOS. It uses only what upstream Herdr offers mods, and is type-checked against Herdr 0.1.18's types.
+Needs Herdr 0.1.19 or later, which brought the current layout and the Space marks setting. Tested with Herdr 0.1.20 on macOS. It uses only what upstream Herdr offers mods, and is type-checked against Herdr 0.1.20's types.
 
 ## More
 
