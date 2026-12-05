@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+
+- The docked panel's header is as tall as the tab row of Herdr 0.1.19's new layout, so its title and buttons line up with the tabs instead of sitting above them. The popup keeps its short header.
+
 ## [0.2.1] - 2026-12-04
 
 ### Fixed

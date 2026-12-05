@@ -115,6 +115,11 @@ const isColor = (s) => s.startsWith("#");
 
 // This mod's folder name: it opens its own details dialog by it.
 const MOD = "herdr-tmux";
+// The header row is as tall as Herdr's tab row (46px), with its content as low as the tabs',
+// so the panel's title and buttons line up with them across the top of the window.
+const HEADER_PX = 46;
+const HEADER_TOP_PX = 10;
+const POPUP_HEADER_PX = 31;
 // Herdr's New menu keeps its last list of agents here, so names show before knownAgents answers.
 const KNOWN = "new-menu.agents";
 
@@ -493,7 +498,8 @@ export default class HerdrTmux extends View {
       .on_size_change((_size, cx) => cx.notify())
       .child(
         h_flex()
-          .h(31)
+          .h(HEADER_PX)
+          .pt(HEADER_TOP_PX)
           .flex_none()
           .items_center()
           .justify_center()
@@ -575,7 +581,9 @@ export default class HerdrTmux extends View {
 
     const canStart = Boolean(this.poller.binary) && !unsupported;
     const header = h_flex()
-      .h(31)
+      // The popup has no tab row beside it, so it keeps a short header.
+      .h(this.popup ? POPUP_HEADER_PX : HEADER_PX)
+      .pt(this.popup ? 0 : HEADER_TOP_PX)
       .pl(16)
       .pr(10)
       .flex_none()
