@@ -79,16 +79,17 @@ Common types are `feat` (a new feature), `fix` (a bug fix), `docs` (documentatio
 
 A screenshot helps when a change alters what the block shows. Use invented session names, folders and agent titles in it, never your real ones, and never your user or computer name.
 
-To make `preview.png` again, run Herdr on a scratch setup, with its own tmux server and process list, so your own stay untouched and out of the picture:
+## Recording the demo GIF
 
-1. Make a scratch home, such as `/private/tmp/htp/home`, with a few invented folders (`code/acme-web`, `code/billing-api`, `notes`). Use a real path, not a symlink (on macOS `/tmp` is one). Keep it short: Herdr's socket path must stay under 104 bytes.
-2. Give it a neutral shell and tmux setup: a `.zshrc` with `PROMPT='%1~ %# '`, a `.tmux.conf` with `set -g status-right ""` (tmux's status bar shows the computer's name), and a `.zprofile` that puts a scratch `bin` folder first on the `PATH`.
-3. In that `bin` folder, add invented agents and a `ps` that shows only the scratch tmux server's processes, so agents running elsewhere on your computer don't appear: symlinks named `claude` and `codex` to `/bin/sleep`, and a `ps` script that runs `/bin/ps "$@"` and keeps the lines whose terminal is one of the scratch panes' (`tmux list-panes -a -F '#{pane_tty}'`, with the scratch `TMUX_TMPDIR`).
-4. Set `HOME`, `HERDR_APP_HOME` (`$HOME/.config/herdr-app`), `XDG_STATE_HOME`, `HC_SESSION` and `TMUX_TMPDIR` (a scratch folder, which gives tmux a private default server) for everything below.
-5. Start the sessions with `tmux new-session -d -s acme-web -c ~/code/acme-web` and so on, run `claude 86400` in one pane and `codex 86400` in another, and name those panes with `tmux select-pane -T "Fix checkout totals"`. Stop that server later with `tmux -S "$TMUX_TMPDIR/tmux-$(id -u)/default" kill-server`, never a bare `kill-server`.
-6. Put `mods/herdr-tmux` in Herdr's folder, with a `shared.json` of `{"frame.welcomed": "skipped"}` so the first-run welcome stays closed. Start the window, then switch to a layout of your own with `herdr-app do layout.clone '{"name":"main","as":"my-layout"}'` and save one of the mod's files so Herdr docks it.
-7. Run `herdr-app do herdr-tmux.new-session` to attach a client, `tmux switch-client` to pick the session to show, and `herdr-app do space.rename '{"name":"Work"}'`. The block polls only while the window is on screen, so bring it to the front.
-8. Save the window with `herdr-app shot`, crop the PNG to the block, and look at it before you commit it. Quit with `herdr-app do app.quit`, with the same variables set.
+`bin/record-gif` records the README's `demo.gif` and takes RECIPE's `preview.png` again, on macOS, with Herdr, tmux and [ffmpeg](https://ffmpeg.org) installed. It opens a second, throwaway Herdr window with the panel docked by `install.sh`, a space called Work, and invented tmux sessions (acme-web, billing-api, notes) and agents (Fix checkout totals, Add invoice export). Your own Herdr window, tmux server, shell setup and agents are not touched and don't appear.
+
+1. Run `bin/record-gif`. It guides you through five clicks in the new window: show a session, jump to an agent's pane, start a session, collapse the list to its strip, and expand it back. Keep the new window in front: the frames change only while it is.
+2. Look at every frame in the folder it prints. The GIF is public.
+3. Run `bin/record-gif --encode <folder>`. It crops each frame to the tab and the list, adds a caption band naming the step, and writes `demo.gif`.
+
+`bin/record-gif --still` takes `preview.png`'s picture in the light theme, with acme-web selected, and prints where it is; look at it before you copy it over `preview.png`. `--crop X,Y,W,H` (in pixels) picks another part of the window, for `--encode` and `--still`. `bin/record-gif --test` does the clicks itself, to check the recorder; `--encode` refuses its frames.
+
+How it stays apart from your setup: the window runs on a throwaway Herdr folder (`HERDR_APP_HOME`), its own herdr-core session (`HC_SESSION`) and a throwaway `HOME`. The mod always asks tmux's default server, which tmux keeps in `TMUX_TMPDIR`, so a throwaway `TMUX_TMPDIR` gives the window a private server. A `ps` first on the throwaway `PATH` lists only that server's panes. When it ends, it stops only the app, core and tmux server it started.
 
 ## License
 
