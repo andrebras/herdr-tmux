@@ -34,6 +34,7 @@ import {
   home,
   knownAgents,
   layout,
+  layoutOptions,
   nextCommand,
   notify,
   openOverlay,
@@ -54,7 +55,7 @@ import { groups, sessionsNote } from "./rows.js";
 import { mode } from "./mode.js";
 import { claimCommand, foldedSections, sharedStorage, toggleFold } from "./shared.js";
 import { isStrip, panelBlock, toggleStrip } from "./strip.js";
-import { MARK, agentTint, avatarText, sessionColors } from "./avatar.js";
+import { PALETTE, avatarText, leadingEmoji, markColor, sessionColors } from "./avatar.js";
 
 /** @typedef {import("gpui-kit").Context} Context */
 /** @typedef {import("gpui-kit").AsyncContext} AsyncContext */
@@ -103,6 +104,11 @@ function palette() {
     popover: c("popover"),
     chrome: c("chrome"),
     border: c("border"),
+    ansi1: c("ansi1"),
+    ansi2: c("ansi2"),
+    ansi3: c("ansi3"),
+    ansi4: c("ansi4"),
+    ansi5: c("ansi5"),
     ansi6: c("ansi6"),
   };
 }
@@ -120,6 +126,9 @@ const MOD = "herdr-tmux";
 const HEADER_PX = 46;
 const HEADER_TOP_PX = 10;
 const POPUP_HEADER_PX = 31;
+// Whether the layout marks spaces with a coloured letter ("Space marks" in Settings > Look):
+// sessions follow it, so they look like the spaces beside them.
+const lettersOn = () => layoutOptions().space_marks === "letter";
 // Herdr's New menu keeps its last list of agents here, so names show before knownAgents answers.
 const KNOWN = "new-menu.agents";
 
@@ -333,6 +342,7 @@ export default class HerdrTmux extends View {
       : null;
     const rows = [this.heading(t, "sessions", "Sessions", hostName)];
     if (this.folded.has("sessions")) return rows;
+    const colors = this.colors(this.poller.sessions);
     const empty = sessionsNote(this.poller);
     if (empty) rows.push(this.note(t, empty));
     for (const session of this.poller.sessions) {
@@ -348,12 +358,12 @@ export default class HerdrTmux extends View {
           .items_center()
           .rounded(7)
           .cursor_pointer()
-          .text_color(t.foreground)
+          .text_color(active ? t.foreground : t.muted)
           .tooltip(`Open ${session.name} in tmux`)
           .when(active, (el) => el.bg(t.selected))
           .when(!active, (el) => el.hover((s) => s.bg(t.hover)))
           .on_click((_e, cx) => this.open(cx, { session }))
-          .child(svg(`mods/${MOD}/terminal.svg`).size(14).flex_none().text_color(t.ansi6))
+          .child(this.mark(t, session.name, colors[session.name], false, active))
           .child(div().min_w(0).truncate().child(session.name)),
       );
     }
@@ -361,12 +371,73 @@ export default class HerdrTmux extends View {
   }
 
   /**
-   * An agent program's 16px icon: tinted when it is a one-colour glyph. Null without one.
+   * Each listed session's colour. With none listed (tmux not answered yet, or no sessions) the
+   * kept colours stay as they are.
+   * @param {{ name: string }[]} listed
+   * @returns {Record<string, string>}
+   */
+  colors(listed) {
+    return listed.length
+      ? sessionColors(
+          storage,
+          listed.map((s) => s.name),
+        )
+      : {};
+  }
+
+  /**
+   * A session's mark, drawn as Herdr's sidebar marks a space: a colour square (its leading
+   * emoji instead, if it has one), or a coloured square with its first letter when the layout
+   * uses letter marks. On the strip the square is a size up and dims while not selected, as on
+   * Herdr's rail.
+   * @param {Palette} t
+   * @param {string} name
+   * @param {string | undefined} color a palette colour name
+   * @param {boolean} rail
+   * @param {boolean} active
+   */
+  mark(t, name, color, rail, active) {
+    const letters = lettersOn();
+    const fill = /** @type {Color} */ (markColor(color ?? PALETTE[0], letters, t));
+    const emoji = leadingEmoji(name);
+    if (letters) {
+      return h_flex()
+        .size(18)
+        .flex_none()
+        .rounded(5)
+        .bg(fill)
+        .items_center()
+        .justify_center()
+        .text_size(10.5)
+        .font_bold()
+        .text_color("#ffffff")
+        .child(avatarText(name));
+    }
+    if (rail) {
+      return emoji
+        ? div().text_size(14).child(emoji)
+        : div()
+            .size(12)
+            .rounded(4)
+            .bg(fill)
+            .opacity(active ? 1 : 0.75);
+    }
+    return h_flex()
+      .w(15)
+      .flex_none()
+      .items_center()
+      .justify_center()
+      .child(emoji ? div().text_size(13).child(emoji) : div().size(9).rounded(3).bg(fill));
+  }
+
+  /**
+   * An agent program's icon: tinted when it is a one-colour glyph. Null without one.
    * @param {Palette} t
    * @param {Program} p
+   * @param {number} [size]
    */
-  programIcon(t, p) {
-    return p.icon ? (p.tint ? svg(p.icon).text_color(t.foreground) : image(p.icon)).size(16).flex_none() : null;
+  programIcon(t, p, size = 16) {
+    return p.icon ? (p.tint ? svg(p.icon).text_color(t.foreground) : image(p.icon)).size(size).flex_none() : null;
   }
 
   /**
@@ -400,10 +471,9 @@ export default class HerdrTmux extends View {
 
   /**
    * The strip: the toggle at the top, then one cell per session and per detected agent, drawn
-   * as this Herdr build's rail draws its spaces and agents (bigger than upstream Herdr's plain
-   * rail, by the owner's choice): cells 32 by 34, radius 7; a session's 22px avatar tile, an
-   * agent's icon in a 22px circle; the selected one filled `selected`, with a 3 by 16px bar on
-   * the strip's outer (right) edge. Folds and notes don't apply here.
+   * as Herdr's rail draws its spaces and agents: cells 32 by 26, radius 6, the selected one
+   * filled `selected`; a session's mark a size up, an agent's program icon at 15px. Folds and
+   * notes don't apply here.
    * @param {Palette} t
    * @param {import("./strip.js").Block} block
    * @param {boolean} unsupported
@@ -416,7 +486,7 @@ export default class HerdrTmux extends View {
      * @param {boolean} active
      * @param {string} tip
      * @param {(cx: Context) => void} click
-     * @param {Element} badge the 22px tile or circle
+     * @param {Element} badge the mark or icon
      */
     const cell = (id, active, tip, click, badge) =>
       h_flex()
@@ -425,10 +495,9 @@ export default class HerdrTmux extends View {
         .child(
           h_flex()
             .id(id)
-            .relative()
             .w(32)
-            .h(34)
-            .rounded(7)
+            .h(26)
+            .rounded(6)
             .flex_none()
             .justify_center()
             .items_center()
@@ -437,33 +506,10 @@ export default class HerdrTmux extends View {
             .when(active, (el) => el.bg(t.selected))
             .when(!active, (el) => el.hover((s) => s.bg(t.hover)))
             .on_click((_e, cx) => click(cx))
-            .when(active, (el) => el.child(div().absolute().right(0).top(9).w(3).h(16).rounded(2).bg(t.foreground)))
-            .child(h_flex().size(28).flex_none().items_center().justify_center().child(badge)),
+            .child(badge),
         );
-    /**
-     * A 22px avatar: a rounded square for a session, a circle for an agent.
-     * @param {string} fill
-     * @param {number} radius
-     */
-    const avatar = (fill, radius) =>
-      h_flex()
-        .size(22)
-        .flex_none()
-        .rounded(radius)
-        .bg(/** @type {Color} */ (fill))
-        .items_center()
-        .justify_center()
-        .text_size(11.5)
-        .font_bold()
-        .text_color("#ffffff");
     const listed = unsupported || this.poller.missing ? [] : this.poller.sessions;
-    // With none listed (tmux not answered yet, or no sessions) the kept colours stay as they are.
-    const colors = listed.length
-      ? sessionColors(
-          storage,
-          listed.map((s) => s.name),
-        )
-      : {};
+    const colors = this.colors(listed);
     const sessions = listed.map((session) => {
       const active = session.id === selected;
       return cell(
@@ -471,12 +517,9 @@ export default class HerdrTmux extends View {
         active,
         session.name,
         (cx) => this.open(cx, { session }),
-        avatar(MARK[colors[session.name]] ?? t.ansi6, 6)
-          .when(!active, (el) => el.opacity(0.78))
-          .child(avatarText(session.name)),
+        this.mark(t, session.name, colors[session.name], true, active),
       );
     });
-    const spaceColors = shared("space.colors");
     const agents = unsupported
       ? []
       : found.map((row) =>
@@ -485,9 +528,11 @@ export default class HerdrTmux extends View {
             row.focused,
             agentTip(row),
             (cx) => this.activate(row, cx),
-            avatar(agentTint(row, colors, spaceColors) ?? t.raised, 11).child(
-              this.programIcon(t, row.program) ?? div().text_color(t.foreground).child(avatarText(row.program.name)),
-            ),
+            this.programIcon(t, row.program, 15) ??
+              div()
+                .text_size(11.5)
+                .text_color(row.focused ? t.foreground : t.muted)
+                .child(avatarText(row.program.name)),
           ),
         );
     return v_flex()

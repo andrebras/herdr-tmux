@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { MARK, PALETTE, agentTint, avatarText, sessionColors } from "../mods/herdr-tmux/avatar.js";
+import { MARK, PALETTE, avatarText, leadingEmoji, markColor, sessionColors } from "../mods/herdr-tmux/avatar.js";
 
 function memory(values = {}) {
   const map = new Map(Object.entries(values));
@@ -54,18 +54,15 @@ test("writes only when something changed, and survives junk", () => {
   }
 });
 
-test("an agent's circle takes its session's or space's colour, lightened", () => {
-  const sessions = { "acme-web": "ansi3" };
-  const spaces = { s1: "ansi4", s2: "#123abc", s3: "plum" };
-  assert.equal(agentTint({ kind: "tmux", group: "tmux-x-$1", groupName: "acme-web" }, sessions, spaces), "#e3814f55");
-  assert.equal(agentTint({ kind: "pane", group: "s1", groupName: "Work" }, sessions, spaces), "#5b8def55");
-  assert.equal(agentTint({ kind: "pane", group: "s2", groupName: "Docs" }, sessions, spaces), "#123abc55");
+test("a leading emoji is found whole, and a name without one has none", () => {
+  assert.equal(leadingEmoji("🚀 launch"), "🚀");
+  assert.equal(leadingEmoji("acme-web"), null);
 });
 
-test("an agent with no colour to take has no tint", () => {
-  const sessions = { "acme-web": "ansi3" };
-  assert.equal(agentTint({ kind: "external", group: "this-computer", groupName: "This computer" }, sessions, {}), null);
-  assert.equal(agentTint({ kind: "tmux", group: "t", groupName: "billing-api" }, sessions, {}), null);
-  assert.equal(agentTint({ kind: "pane", group: "s3", groupName: "x" }, sessions, { s3: "plum" }), null);
-  assert.equal(agentTint({ kind: "pane", group: "s1", groupName: "x" }, sessions, null), null);
+test("a mark takes the strong colour with letters, and the theme's colour with dots", () => {
+  const theme = { ansi3: "#aabbcc" };
+  assert.equal(markColor("ansi3", true, theme), MARK.ansi3);
+  assert.equal(markColor("ansi3", false, theme), "#aabbcc");
+  assert.equal(markColor("ansi4", false, theme), MARK.ansi4);
+  assert.equal(markColor("plum", false, theme), MARK.ansi6);
 });
