@@ -15,7 +15,7 @@ export default [
     },
   },
   {
-    files: ["tests/**/*.mjs", "bench/**/*.js", "*.js"],
+    files: ["tests/**/*.mjs", "bench/**/*.js", "bin/**/*.mjs", "*.js"],
     languageOptions: { ecmaVersion: 2022, sourceType: "module", globals: globals.node },
   },
   {

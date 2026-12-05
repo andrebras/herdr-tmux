@@ -1,0 +1,4 @@
+#!/bin/sh
+# Records the frames of demo.gif (and preview.png with --still) in a throwaway Herdr. See
+# bin/record-gif.mjs for what it does, and CONTRIBUTING.md ("Recording the demo GIF").
+exec node "$(dirname "$0")/record-gif.mjs" "$@"
